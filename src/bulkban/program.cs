@@ -275,7 +275,8 @@ internal static class Program
                     certsDir,
                     outputDir,
                     enforce ? PolicyMode.Enforce : PolicyMode.Audit),
-                new PowerShellHost());
+                new PowerShellHost(),
+                group => Console.WriteLine($"build {group} done"));
             foreach (var warning in result.Warnings)
             {
                 Console.WriteLine($"警告:{warning}");
@@ -299,7 +300,7 @@ internal static class Program
     private static int RunVerify(string? outputOption)
     {
         var outputDir = outputOption ?? Environment.CurrentDirectory;
-        var errors = Verifier.Verify(outputDir);
+        var errors = Verifier.Verify(outputDir, group => Console.WriteLine($"verify {group} done"));
         if (errors.Count == 0)
         {
             Console.WriteLine("校验通过。");
@@ -389,11 +390,12 @@ internal static class Program
             outputDir,
             backend,
             store,
-            requiresReboot);
+            requiresReboot,
+            group => Console.WriteLine($"install {group} done"));
 
-        foreach (var (group, success, message) in outcome.Results)
+        foreach (var (group, _, message) in outcome.Results.Where(r => !r.Success))
         {
-            Console.WriteLine($"{(success ? "OK" : "失败")} {group}:{message}");
+            Console.Error.WriteLine($"失败 {group}:{message}");
         }
 
         if (!outcome.AllSucceeded)
@@ -461,10 +463,14 @@ internal static class Program
             return ExitGeneralError;
         }
 
-        var outcome = Installer.RemoveAll(state, backend, store);
-        foreach (var (group, success, message) in outcome.Results)
+        var outcome = Installer.RemoveAll(
+            state,
+            backend,
+            store,
+            group => Console.WriteLine($"remove {group} done"));
+        foreach (var (group, _, message) in outcome.Results.Where(r => !r.Success))
         {
-            Console.WriteLine($"{(success ? "OK" : "失败")} {group}:{message}");
+            Console.Error.WriteLine($"失败 {group}:{message}");
         }
 
         return outcome.AllSucceeded ? ExitSuccess : ExitInstallFailed;

@@ -8,6 +8,24 @@ namespace bulkban.tests.Install;
 
 public class VerifierTests
 {
+    private static readonly string[] GroupsAAndB = { "a", "b" };
+
+    [Fact]
+    public void ProgressReportsEachGroupExactlyOnce()
+    {
+        var root = TempDir.Create();
+        TempDir.WriteCer(root, "certs/a/1.cer");
+        TempDir.WriteCer(root, "certs/b/1.cer");
+        PolicyBuilder.Build(
+            new BuildOptions(Path.Combine(root, "certs"), root),
+            new FakePowerShellHost());
+        var reported = new List<string>();
+
+        Verifier.Verify(root, reported.Add);
+
+        Assert.Equal(GroupsAAndB, reported);
+    }
+
     [Fact]
     public void TamperedCipIsReported()
     {

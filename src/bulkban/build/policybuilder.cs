@@ -12,7 +12,10 @@ namespace bulkban.Build;
 /// </summary>
 internal static class PolicyBuilder
 {
-    internal static BuildResult Build(BuildOptions options, IPowerShellHost host)
+    internal static BuildResult Build(
+        BuildOptions options,
+        IPowerShellHost host,
+        Action<string>? progress = null)
     {
         var mode = options.Mode;
         var certsDir = Path.GetFullPath(options.CertsDir);
@@ -28,7 +31,8 @@ internal static class PolicyBuilder
             relative => File.ReadAllBytes(Path.Combine(certsDir, relative.Replace('/', Path.DirectorySeparatorChar))),
             xml => ConvertXmlToCip(xml, host),
             mode,
-            out var warnings);
+            out var warnings,
+            progress);
 
         var warnList = warnings.ToList();
 

@@ -16,26 +16,38 @@ internal static class Installer
         string outputDir,
         IBackend backend,
         StateStore store,
-        bool requireReboot)
+        bool requireReboot,
+        Action<string>? progress = null)
     {
         var results = new List<(string Group, bool Success, string Message)>();
 
         foreach (var group in plan.Groups)
         {
+            results.Add(InstallOne(group));
+            progress?.Invoke(group.Name);
+        }
+
+        if (results.Any(r => r.Success))
+        {
+            backend.Refresh();
+        }
+
+        return new InstallOutcome(results);
+
+        (string Group, bool Success, string Message) InstallOne(ManifestGroup group)
+        {
             try
             {
                 if (!Guid.TryParse(group.PolicyId, out var guid))
                 {
-                    results.Add((group.Name, false, $"manifest 中的 policyId 无效:{group.PolicyId}"));
-                    continue;
+                    return (group.Name, false, $"manifest 中的 policyId 无效:{group.PolicyId}");
                 }
 
                 var cip = Path.Combine(outputDir, group.Cip.Replace('/', Path.DirectorySeparatorChar));
 
                 if (!backend.Install(cip, guid))
                 {
-                    results.Add((group.Name, false, $"{backend.Name} 返回失败"));
-                    continue;
+                    return (group.Name, false, $"{backend.Name} 返回失败");
                 }
 
                 var status = requireReboot ? "pending-reboot" : "installed";
@@ -48,54 +60,54 @@ internal static class Installer
                     status));
 
                 var message = requireReboot ? "已写入,需要重启后生效" : "已安装";
-                results.Add((group.Name, true, message));
+                return (group.Name, true, message);
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or FormatException)
             {
-                results.Add((group.Name, false, ex.Message));
+                return (group.Name, false, ex.Message);
             }
         }
-
-        if (results.Any(r => r.Success))
-        {
-            backend.Refresh();
-        }
-
-        return new InstallOutcome(results);
     }
 
     /// <summary>按 state 卸载;not found 视为警告并继续。</summary>
-    internal static RemoveOutcome RemoveAll(State state, IBackend backend, StateStore store)
+    internal static RemoveOutcome RemoveAll(
+        State state,
+        IBackend backend,
+        StateStore store,
+        Action<string>? progress = null)
     {
         var results = new List<(string Group, bool Success, string Message)>();
 
         foreach (var entry in state.Policies)
         {
+            results.Add(RemoveOne(entry));
+            progress?.Invoke(entry.Name);
+        }
+
+        backend.Refresh();
+        return new RemoveOutcome(results);
+
+        (string Group, bool Success, string Message) RemoveOne(StateEntry entry)
+        {
             try
             {
                 if (!Guid.TryParse(entry.PolicyId, out var guid))
                 {
-                    results.Add((entry.Name, false, $"state.json 中的 policyId 无效:{entry.PolicyId}"));
-                    continue;
+                    return (entry.Name, false, $"state.json 中的 policyId 无效:{entry.PolicyId}");
                 }
 
                 if (backend.Remove(guid))
                 {
                     store.Remove(entry.PolicyId);
-                    results.Add((entry.Name, true, "已移除"));
+                    return (entry.Name, true, "已移除");
                 }
-                else
-                {
-                    results.Add((entry.Name, true, "未找到(可能已移除)"));
-                }
+
+                return (entry.Name, true, "未找到(可能已移除)");
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or FormatException)
             {
-                results.Add((entry.Name, false, ex.Message));
+                return (entry.Name, false, ex.Message);
             }
         }
-
-        backend.Refresh();
-        return new RemoveOutcome(results);
     }
 }

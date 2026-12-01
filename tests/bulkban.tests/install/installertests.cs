@@ -77,6 +77,62 @@ public class InstallerTests
     }
 
     [Fact]
+    public void ExecuteReportsEachGroupOnce()
+    {
+        var root = TempDir.BuiltOutput();
+        var backend = new ActiveDirectoryBackend(Path.Combine(root, "Active"));
+        var store = new StateStore(root);
+        var manifest = TempDir.LoadManifest(root);
+        var reported = new List<string>();
+
+        Installer.Execute(
+            Installer.Plan(manifest, root, backend), root, backend, store,
+            requireReboot: true, progress: reported.Add);
+
+        Assert.Equal(manifest.Groups.Select(g => g.Name), reported);
+    }
+
+    [Fact]
+    public void ExecuteReportsFailedGroupToo()
+    {
+        var root = TempDir.BuiltOutput();
+        var backend = new ActiveDirectoryBackend(Path.Combine(root, "Active"));
+        var store = new StateStore(root);
+        var manifest = TempDir.LoadManifest(root);
+        var broken = manifest with
+        {
+            Groups = new[] { manifest.Groups[0] with { PolicyId = "not-a-guid" } },
+        };
+        var reported = new List<string>();
+
+        var outcome = Installer.Execute(
+            Installer.Plan(broken, root, backend), root, backend, store,
+            requireReboot: false, progress: reported.Add);
+
+        Assert.False(outcome.AllSucceeded);
+        Assert.Equal(broken.Groups.Select(g => g.Name), reported);
+    }
+
+    [Fact]
+    public void RemoveReportsEachEntryOnce()
+    {
+        var root = TempDir.BuiltOutput();
+        var backend = new ActiveDirectoryBackend(Path.Combine(root, "Active"));
+        var store = new StateStore(root);
+        var manifest = TempDir.LoadManifest(root);
+        Installer.Execute(
+            Installer.Plan(manifest, root, backend), root, backend, store, requireReboot: true);
+
+        var state = store.Load();
+        var expected = state.Policies.Select(p => p.Name).ToList();
+        var reported = new List<string>();
+
+        Installer.RemoveAll(state, backend, store, reported.Add);
+
+        Assert.Equal(expected, reported);
+    }
+
+    [Fact]
     public void RemoveMissingPolicyIsWarningNotFailure()
     {
         var root = TempDir.Create();

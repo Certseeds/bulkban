@@ -18,7 +18,8 @@ internal static class PolicyPipeline
         Func<string, byte[]> readCertificate,
         Func<string, byte[]> convertToCip,
         PolicyMode mode,
-        out IReadOnlyList<string> warnings)
+        out IReadOnlyList<string> warnings,
+        Action<string>? progress = null)
     {
         var messages = new List<string>();
         var groups = CertScanner.Group(relativePaths);
@@ -46,6 +47,7 @@ internal static class PolicyPipeline
             if (supported.Count == 0)
             {
                 messages.Add($"[{group.Name}] 该组没有受支持的证书,已跳过,不生成策略。");
+                progress?.Invoke(group.Name);
                 continue;
             }
 
@@ -65,6 +67,7 @@ internal static class PolicyPipeline
                 unsupported,
                 xml,
                 cip));
+            progress?.Invoke(group.Name);
         }
 
         warnings = messages;

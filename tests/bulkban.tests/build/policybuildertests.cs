@@ -8,6 +8,22 @@ public class PolicyBuilderTests
     private static readonly string[] SubdirAAndOthers = { "a", "others" };
     private static readonly string[] SubdirAAndB = { "a", "b" };
     [Fact]
+    public void ProgressListsGroupsInManifestOrder()
+    {
+        var root = TempDir.Create();
+        TempDir.WriteCer(root, "certs/a/1.cer");
+        TempDir.WriteCer(root, "certs/2.cer");
+        var reported = new List<string>();
+
+        PolicyBuilder.Build(
+            new BuildOptions(Path.Combine(root, "certs"), root),
+            new FakePowerShellHost(),
+            reported.Add);
+
+        Assert.Equal(SubdirAAndOthers, reported);
+    }
+
+    [Fact]
     public void FailedBuildKeepsPreviousOutputs()
     {
         var root = TempDir.Create();

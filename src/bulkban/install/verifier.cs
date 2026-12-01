@@ -8,7 +8,7 @@ namespace bulkban.Install;
 internal static class Verifier
 {
     /// <summary>返回全部问题(结构 + hash);空列表表示通过。</summary>
-    internal static IReadOnlyList<string> Verify(string outputDir)
+    internal static IReadOnlyList<string> Verify(string outputDir, Action<string>? progress = null)
     {
         var (manifest, error) = Load(outputDir);
         if (manifest is null)
@@ -18,7 +18,8 @@ internal static class Verifier
 
         var errors = new List<string>();
         errors.AddRange(VerifyStructure(manifest, outputDir));
-        errors.AddRange(VerifyHashes(manifest, outputDir));
+        // progress 只挂在 hash 这一轮:结构轮也有逐组循环,传进去会导致每组输出两行。
+        errors.AddRange(VerifyHashes(manifest, outputDir, progress));
         return errors;
     }
 
@@ -26,7 +27,10 @@ internal static class Verifier
     /// 校验模式目录与 CIP 内容:清单声明的 mode 必须和 cips/&lt;mode&gt;/ 路径及
     /// CIP 头里的 Audit 位一致。这部分错误不能被 --force 跳过。
     /// </summary>
-    internal static IReadOnlyList<string> VerifyStructure(Manifest manifest, string outputDir)
+    internal static IReadOnlyList<string> VerifyStructure(
+        Manifest manifest,
+        string outputDir,
+        Action<string>? progress = null)
     {
         var errors = new List<string>();
         var mode = ParseMode(manifest.Mode);
@@ -41,11 +45,19 @@ internal static class Verifier
 
         foreach (var group in manifest.Groups)
         {
+            CheckGroup(group);
+            progress?.Invoke(group.Name);
+        }
+
+        return errors;
+
+        void CheckGroup(ManifestGroup group)
+        {
             var relative = group.Cip.Replace('\\', '/');
             if (!relative.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
                 errors.Add($"CIP 不在 {prefix} 目录下:{group.Cip}");
-                continue;
+                return;
             }
 
             if (!group.Xml.Replace('\\', '/').StartsWith(xmlPrefix, StringComparison.OrdinalIgnoreCase))
@@ -56,13 +68,13 @@ internal static class Verifier
             var full = ResolveUnder(outputDir, group.Cip, errors);
             if (full is null)
             {
-                continue;
+                return;
             }
 
             if (!File.Exists(full))
             {
                 errors.Add($"缺少文件:{group.Cip}");
-                continue;
+                return;
             }
 
             var actual = CipModeInspector.Detect(full);
@@ -75,17 +87,19 @@ internal static class Verifier
                 errors.Add($"CIP 模式不匹配:{group.Cip}(清单 {manifest.Mode},实际 {actual})");
             }
         }
-
-        return errors;
     }
 
-    internal static IReadOnlyList<string> VerifyHashes(Manifest manifest, string outputDir)
+    internal static IReadOnlyList<string> VerifyHashes(
+        Manifest manifest,
+        string outputDir,
+        Action<string>? progress = null)
     {
         var errors = new List<string>();
         foreach (var group in manifest.Groups)
         {
             VerifyFile(outputDir, group.Xml, group.XmlSha256, errors);
             VerifyFile(outputDir, group.Cip, group.CipSha256, errors);
+            progress?.Invoke(group.Name);
         }
 
         return errors;
