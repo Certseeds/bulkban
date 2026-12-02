@@ -1,0 +1,66 @@
+name: npm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # 发布走 npm Trusted Publishing(OIDC),并向 npm 提交 provenance。
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: Certseeds/common-actions/actions/checkout@v1
+
+      - uses: Certseeds/common-actions/actions/setup-dotnet@v1
+        with:
+          dotnet-version: 10.0.404
+
+      # Trusted Publishing 需要 npm 11.5.1+;Node 24 自带。
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Restore
+        run: dotnet restore --locked-mode
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Test
+        run: dotnet test --no-build -c Release
+
+      - name: Publish binary
+        run: pwsh -NoProfile -File scripts/publish.ps1
+
+      - name: Read package version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw 'package.json 中没有 version。'
+          }
+          Write-Host "将发布 @nanoseeds/bulkban@$version"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+
+      # npm 包内容:package.json + exe + readme + LICENSE;
+      # 由 package.json 的 files 字段白名单控制,不包含源码与 artifacts 其余内容。
+      - name: Stage npm package
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD 'artifacts/npm'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -LiteralPath 'package.json', 'readme.md', 'LICENSE_AGPL_V3_0.md' -Destination $stage
+          Copy-Item -LiteralPath 'artifacts/publish/bulkban.exe' -Destination $stage
+
+      - name: npm publish
+        working-directory: artifacts/npm
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          Write-Host "publishing @nanoseeds/bulkban@$env:PACKAGE_VERSION"
+          npm publish --provenance --access public

@@ -7,7 +7,7 @@ settings:
 importers:
 
   .:
-    dependencies:
+    devDependencies:
       '@anthropic-ai/claude-code':
         specifier: ^2.1.302
         version: 2.1.302

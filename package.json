@@ -1,13 +1,41 @@
 {
-  "name": "bulkban",
-  "version": "0.0.1",
-  "description": "bulkban: a cli tool to ban the application cert in Ur windows device",
-  "type": "module",
-  "private": true,
-  "keywords": [],
-  "author": "Certseeds",
-  "license": "AGPL-3.0-or-later",
-  "dependencies": {
-    "@anthropic-ai/claude-code": "^2.1.302"
-  }
+    "name": "@nanoseeds/bulkban",
+    "version": "0.0.1",
+    "description": "bulkban: a cli tool to ban the application cert in Ur windows device",
+    "type": "module",
+    "keywords": [
+        "wdac",
+        "windows",
+        "certificate",
+        "cli"
+    ],
+    "author": {
+        "name": "nanoseeds",
+        "email": "openpgp@mail.certseeds.com",
+        "url": "https://github.com/Certseeds/"
+    },
+    "license": "AGPL-3.0-or-later",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Certseeds/bulkban.git"
+    },
+    "bin": {
+        "bulkban": "bulkban.exe"
+    },
+    "files": [
+        "bulkban.exe",
+        "LICENSE_AGPL_V3_0.md"
+    ],
+    "os": [
+        "win32"
+    ],
+    "cpu": [
+        "x64"
+    ],
+    "publishConfig": {
+        "access": "public"
+    },
+    "devDependencies": {
+        "@anthropic-ai/claude-code": "^2.1.302"
+    }
 }
