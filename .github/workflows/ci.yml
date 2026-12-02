@@ -38,3 +38,20 @@ jobs:
 
       - name: Test
         run: dotnet test --no-build -c Release
+
+      - name: Publish
+        run: pwsh -NoProfile -File scripts/publish.ps1
+
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/package.ps1
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+
+      - name: Upload artifact
+        uses: Certseeds/common-actions/actions/upload-artifact@v1
+        with:
+          name: bulkban-v${{ steps.package.outputs.version }}-win-x64
+          path: artifacts/release/bulkban-v${{ steps.package.outputs.version }}-win-x64
