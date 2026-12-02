@@ -42,13 +42,14 @@ bulkban remove  [--output-dir <dir>] [--dry-run] [--yes]
 
 - `certs/` 下每个直接子目录生成一个 policy。
 - 根目录下的 `.cer` 与 `certs/others/` 里的 `.cer` 合并为一个 policy,组名 `others`。
+  - 没有的话就跳过
 - 组内只读取直接包含的 `.cer`,不递归。
 - `certs/others/` 只允许放 `.cer`(按扩展名判断);出现其他文件或子目录时构建失败。
 - 单个证书组最多 **150** 个 `.cer`(普通组即一个直接子目录;`others` 按根目录与 `certs/others/` 合计)。超过时 `build` 直接失败并提示拆分。
-  - 原因:单个 policy 的 signer 规则过多会让 ConfigCI 的 `ConvertFrom-CIPolicy` 抛 `System.OutOfMemoryException`。
+  - 原因: 单个 policy 的 signer 规则过多会让 ConfigCI 的 `ConvertFrom-CIPolicy` 抛 `System.OutOfMemoryException`。
   - 拆分后的每个子目录会生成独立 policy; 活动策略数量限制取决于系统补丁状态,详见上文支持系统说明。
-  - 示例:保留 `certs/others/`(不超过 150 个),把其余证书放进 `certs/others-2/`、`certs/others-3/`;
-    - 根目录下的 `.cer` 也会并入 `others` 组,需要一并移入新子目录。
+  - 示例: 生成 `certs/others-1/`(不超过 150 个),把其余证书放进 `certs/others-2/`、`certs/others-3/`;
+    - 根目录下的 `.cer` 也会并入 `others` 组, 会一并移入新子目录。
 
 ## 产物布局
 
@@ -133,8 +134,11 @@ audit-cips/  audit-xmls/  enforce-cips/  enforce-xmls/
 `bulkban.core` 刻意**不使用** `System.Security.Cryptography.X509Certificates`:
 
 该 API 在 browser 平台不可用,且拿不到 TBSCertificate 的原始编码。
-证书解析走自带的 DER 解析器(`asn1/derreader.cs`),TBS 哈希算法跟随证书自身的
-signatureAlgorithm(与 ConfigCI 一致):SHA-256 证书用 SHA-256,SHA-1 证书用 SHA-1。
+
+证书解析走自带的 DER 解析器(`asn1/derreader.cs`),TBS 哈希算法跟随证书自身的signatureAlgorithm(与 ConfigCI 一致):
+
+- SHA-256 证书用 SHA-256
+- SHA-1 证书用 SHA-1
 
 ```powershell
 dotnet restore
