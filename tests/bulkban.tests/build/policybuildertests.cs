@@ -121,7 +121,7 @@ public class PolicyBuilderTests
             PolicyBuilder.Build(new BuildOptions(Path.Combine(root, "certs"), root), host));
 
         Assert.Contains("150", ex.Message, StringComparison.Ordinal);
-        Assert.Empty(host.AddedCertificates);
+        Assert.Equal(0, host.ConvertCount);
         Assert.False(Directory.Exists(Path.Combine(root, "audit-xmls")));
     }
 

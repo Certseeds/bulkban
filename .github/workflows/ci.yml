@@ -30,7 +30,6 @@ jobs:
           "PowerShell: $($PSVersionTable.PSVersion)"
           $cmd = Get-Command ConvertFrom-CIPolicy -ErrorAction SilentlyContinue
           "ConfigCI: $([bool]$cmd) $(if ($cmd) { $cmd.ModuleName })"
-          "Add-SignerRule: $([bool](Get-Command Add-SignerRule -ErrorAction SilentlyContinue))"
           "CiTool: $(Test-Path "$env:SystemRoot\System32\CiTool.exe")"
 
       - name: Build

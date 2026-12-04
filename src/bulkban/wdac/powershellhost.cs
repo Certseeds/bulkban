@@ -15,15 +15,8 @@ internal sealed class PowerShellHost : IPowerShellHost
 
     public bool IsConfigCiAvailable()
     {
-        var result = RunScript("if (Get-Command Add-SignerRule -ErrorAction SilentlyContinue) { 'yes' } else { 'no' }");
+        var result = RunScript("if (Get-Command ConvertFrom-CIPolicy -ErrorAction SilentlyContinue) { 'yes' } else { 'no' }");
         return result.ExitCode == 0 && result.StandardOutput.Trim() == "yes";
-    }
-
-    public void AddDenySigner(string xmlPath, string certPath)
-    {
-        RunOrThrow($$"""
-            Add-SignerRule -FilePath '{{Escape(xmlPath)}}' -CertificatePath '{{Escape(certPath)}}' -User -Deny -ErrorAction Stop
-            """, "Add-SignerRule", certPath);
     }
 
     public void ConvertToCip(string xmlPath, string cipPath)
