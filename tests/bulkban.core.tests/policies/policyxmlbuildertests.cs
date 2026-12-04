@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Xml.Linq;
 using bulkban.Core.Certificates;
 using bulkban.Core.Policies;
@@ -20,6 +21,23 @@ public class PolicyXmlBuilderTests
             .Select(_ => CertReader.Read(TestCertificates.Der()))
             .ToList();
         return PolicyXmlBuilder.Build(PolicyId, name, certs, mode);
+    }
+
+    /// <summary>
+    /// 真实证书金标准:固定 PolicyID/组名/模式后,整份 XML 的 SHA-256 必须稳定。
+    /// 用来防止 CiSigners、EnterpriseDefinedClsId 等结构再次被漏掉(issue #1)。
+    /// </summary>
+    [Fact]
+    public void RealCertificateProducesExpectedXmlHash()
+    {
+        var certPath = Path.Combine(TestCertificates.RepoRoot(), "tests", "3721.cer");
+        Assert.True(File.Exists(certPath), $"缺少真实证书:{certPath}");
+
+        var cert = CertReader.Read(File.ReadAllBytes(certPath));
+        var xml = PolicyXmlBuilder.Build(PolicyId, "3721", new[] { cert }, PolicyMode.Enforce).ToString();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(xml)));
+
+        Assert.Equal("9EBCF916C7D6879707434E92F1A8F51481FA04899C71B7D7343C3B924B06AD14", hash);
     }
 
     [Fact]

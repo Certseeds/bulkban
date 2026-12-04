@@ -75,10 +75,11 @@ internal static class TestCertificates
 
     internal static byte[] WithRsaSha1() => Der(new CertSpec(HashAlgorithmName.SHA1));
 
-    /// <summary>
-    /// 仓库 certs/ 目录。证书不进仓库,所以这个目录可能不存在 —— 依赖它的测试要自己跳过。
-    /// </summary>
-    internal static string RepoCertsDir()
+    /// <summary>仓库 certs/ 目录。证书不进仓库,所以这个目录可能不存在 —— 依赖它的测试要自己跳过。</summary>
+    internal static string RepoCertsDir() => Path.Combine(RepoRoot(), "certs");
+
+    /// <summary>从测试输出目录向上找到包含 bulkban.slnx 的仓库根。</summary>
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "bulkban.slnx")))
@@ -86,8 +87,7 @@ internal static class TestCertificates
             dir = dir.Parent;
         }
 
-        var root = dir?.FullName ?? throw new InvalidOperationException("找不到仓库根目录");
-        return Path.Combine(root, "certs");
+        return dir?.FullName ?? throw new InvalidOperationException("找不到仓库根目录");
     }
 
     /// <summary>只返回能读出来的证书文件;目录不存在时返回空。</summary>
