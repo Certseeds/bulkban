@@ -51,11 +51,11 @@ internal static class PolicyXmlBuilder
             BuildSigners(certificates),
             BuildSigningScenarios(certificates),
             new XElement(Ns + "UpdatePolicySigners"),
-            new XElement(Ns + "CiSigners"),
+            BuildCiSigners(certificates),
             new XElement(Ns + "HvciOptions", 0),
-            BuildSettings(policyName, formattedId),
             new XElement(Ns + "BasePolicyID", formattedId),
-            new XElement(Ns + "PolicyID", formattedId));
+            new XElement(Ns + "PolicyID", formattedId),
+            BuildSettings(policyName, formattedId));
 
         return root;
     }
@@ -143,9 +143,31 @@ internal static class PolicyXmlBuilder
     private static XElement FileRulesRef(string ruleId) =>
         new(Ns + "FileRulesRef", new XElement(Ns + "FileRuleRef", new XAttribute("RuleID", ruleId)));
 
+    /// <summary>
+    /// ConfigCI 的 AllowAll 模板会为每个 deny signer 写一条 CiSigner;
+    /// 缺少时 CIP 能生成但策略不生效(issue #1)。
+    /// </summary>
+    private static XElement BuildCiSigners(IReadOnlyList<CertificateInfo> certificates)
+    {
+        var ciSigners = new XElement(Ns + "CiSigners");
+        for (var i = 0; i < certificates.Count; i++)
+        {
+            ciSigners.Add(new XElement(
+                Ns + "CiSigner", new XAttribute("SignerId", SignerId(i))));
+        }
+
+        return ciSigners;
+    }
+
     private static XElement BuildSettings(string policyName, string formattedId) =>
         new(
             Ns + "Settings",
+            new XElement(
+                Ns + "Setting",
+                new XAttribute("Provider", "AllHostIds"),
+                new XAttribute("Key", "AllKeys"),
+                new XAttribute("ValueName", "EnterpriseDefinedClsId"),
+                new XElement(Ns + "Value", new XElement(Ns + "Boolean", "true"))),
             Setting("Name", policyName),
             Setting("Id", formattedId));
 

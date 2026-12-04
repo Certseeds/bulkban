@@ -23,6 +23,33 @@ public class PolicyXmlBuilderTests
     }
 
     [Fact]
+    public void EmitsOneCiSignerPerSigner()
+    {
+        var root = Build(certCount: 2);
+
+        var signerIds = root.Element(Ns + "Signers")!.Elements(Ns + "Signer")
+            .Select(s => s.Attribute("ID")!.Value)
+            .ToList();
+        var ciSignerIds = root.Element(Ns + "CiSigners")!.Elements(Ns + "CiSigner")
+            .Select(s => s.Attribute("SignerId")!.Value)
+            .ToList();
+
+        Assert.Equal(signerIds, ciSignerIds);
+    }
+
+    [Fact]
+    public void EmitsEnterpriseDefinedClsIdSetting()
+    {
+        var root = Build();
+
+        var setting = root.Element(Ns + "Settings")!.Elements(Ns + "Setting")
+            .Single(s => s.Attribute("ValueName")!.Value == "EnterpriseDefinedClsId");
+        Assert.Equal("AllHostIds", setting.Attribute("Provider")!.Value);
+        Assert.Equal("AllKeys", setting.Attribute("Key")!.Value);
+        Assert.Equal("true", setting.Element(Ns + "Value")!.Element(Ns + "Boolean")!.Value);
+    }
+
+    [Fact]
     public void WritesPolicyAndBasePolicyId()
     {
         var root = Build();
