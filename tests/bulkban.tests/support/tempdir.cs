@@ -1,7 +1,7 @@
-using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using bulkban.Core.Policies;
 using bulkban.Store;
+using bulkban.testing;
 
 namespace bulkban.tests.Support;
 
@@ -16,7 +16,7 @@ internal static class TempDir
 
     internal static string WriteCer(string root, string relativePath)
     {
-        return WriteCertBytes(root, relativePath, CreateSelfSignedRsa().Export(X509ContentType.Cert));
+        return WriteCertBytes(root, relativePath, TestCertificates.Der());
     }
 
     internal static string WriteCorruptCer(string root, string relativePath)
@@ -24,32 +24,7 @@ internal static class TempDir
         return WriteCertBytes(root, relativePath, new byte[] { 0x30, 0x82, 0x00, 0x00 });
     }
 
-    internal static X509Certificate2 CreateSelfSignedRsa()
-    {
-        using var rsa = RSA.Create(2048);
-        var request = new CertificateRequest("CN=bulkban-test", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var enhancedKeyUsage = new OidCollection { new("1.3.6.1.5.5.7.3.3") };
-        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(enhancedKeyUsage, critical: false));
-        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-    }
-
-    internal static X509Certificate2 CreateSelfSignedEcdsa()
-    {
-        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP384);
-        var request = new CertificateRequest("CN=bulkban-ecc", ecdsa, HashAlgorithmName.SHA384);
-        var enhancedKeyUsage = new OidCollection { new("1.3.6.1.5.5.7.3.3") };
-        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(enhancedKeyUsage, critical: false));
-        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-    }
-
-    internal static X509Certificate2 CreateExpiredRsa()
-    {
-        using var rsa = RSA.Create(2048);
-        var request = new CertificateRequest("CN=bulkban-expired", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var enhancedKeyUsage = new OidCollection { new("1.3.6.1.5.5.7.3.3") };
-        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(enhancedKeyUsage, critical: false));
-        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddYears(-3), DateTimeOffset.UtcNow.AddYears(-2));
-    }
+    internal static X509Certificate2 CreateSelfSignedRsa() => TestCertificates.Create();
 
     internal static string RepoRoot()
     {
@@ -104,7 +79,7 @@ internal static class TempDir
 
     internal static string WriteEcdsaCer(string root, string relativePath)
     {
-        return WriteCertBytes(root, relativePath, CreateSelfSignedEcdsa().Export(X509ContentType.Cert));
+        return WriteCertBytes(root, relativePath, TestCertificates.EcdsaDer());
     }
 
     internal static (string Root, string BaseDir, string CurrentDir) PathsWithCerts()

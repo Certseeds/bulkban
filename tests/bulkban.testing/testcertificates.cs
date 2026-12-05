@@ -2,7 +2,7 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
-namespace bulkban.core.tests.Support;
+namespace bulkban.testing;
 
 /// <summary>
 /// 用 BCL 生成测试证书,并算出期望的 TBS 哈希。
@@ -45,6 +45,23 @@ internal static class TestCertificates
 
     internal static byte[] Der(CertSpec? spec = null) =>
         Create(spec).Export(X509ContentType.Cert);
+
+    /// <summary>P-384 ECDSA 自签证书;WDAC signer 规则不支持,用于“跳过不支持证书”的用例。</summary>
+    internal static X509Certificate2 CreateEcdsa(
+        DateTimeOffset? notBefore = null,
+        DateTimeOffset? notAfter = null)
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var request = new CertificateRequest("CN=bulkban-ecc", ecdsa, HashAlgorithmName.SHA384);
+        request.CertificateExtensions.Add(
+            new X509EnhancedKeyUsageExtension(new OidCollection { CodeSigningEku }, critical: false));
+        return request.CreateSelfSigned(
+            notBefore ?? DateTimeOffset.UtcNow.AddDays(-1),
+            notAfter ?? DateTimeOffset.UtcNow.AddYears(1));
+    }
+
+    internal static byte[] EcdsaDer() =>
+        CreateEcdsa().Export(X509ContentType.Cert);
 
     /// <summary>
     /// 用 AsnReader 取出 TBSCertificate 的完整 DER 编码(含 tag+length),

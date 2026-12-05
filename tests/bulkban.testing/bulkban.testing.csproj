@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- 共享测试辅助没有 PackageReference,不生成锁文件。 -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="bulkban.core.tests" />
+    <InternalsVisibleTo Include="bulkban.tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,8 +1,8 @@
-using System.Security.Cryptography;
 using System.Xml.Linq;
 using bulkban.Core.Certificates;
 using bulkban.Core.Policies;
 using bulkban.core.tests.Support;
+using bulkban.testing;
 
 namespace bulkban.core.tests.Policies;
 
@@ -12,27 +12,12 @@ namespace bulkban.core.tests.Policies;
 /// </summary>
 public class PolicyXmlConfigCiTests
 {
-    private static readonly XNamespace Ns = "urn:schemas-microsoft-com:sipolicy";
     private static readonly Guid PolicyId = new("11111111-2222-4333-8444-555555555555");
-
-    private static bool ConfigCiAvailable()
-    {
-        var module = Path.Combine(
-            SystemRoot, "System32", "WindowsPowerShell", "v1.0", "Modules", "ConfigCI", "ConfigCI.psd1");
-        return File.Exists(module);
-    }
-
-    /// <summary>用 SystemRoot 拼路径:SpecialFolder.System 有时返回 C:\WINDOWS 这类别名。</summary>
-    private static string SystemRoot =>
-        Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows";
-
-    private static string PowerShellPath =>
-        Path.Combine(SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
     [Fact]
     public void GeneratedXmlConvertsToCip()
     {
-        if (!ConfigCiAvailable())
+        if (!ConfigCiRunner.IsAvailable())
         {
             return;
         }
@@ -51,28 +36,8 @@ public class PolicyXmlConfigCiTests
 
             var root = PolicyXmlBuilder.Build(PolicyId, "test-group", certs, PolicyMode.Enforce);
             new XDocument(root).Save(xmlPath);
+            ConfigCiRunner.ConvertToCip(xmlPath, cipPath);
 
-            var psi = new System.Diagnostics.ProcessStartInfo(PowerShellPath)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in new[]
-            {
-                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-                $"ConvertFrom-CIPolicy -XmlFilePath '{xmlPath}' -BinaryFilePath '{cipPath}'",
-            })
-            {
-                psi.ArgumentList.Add(arg);
-            }
-
-            using var process = System.Diagnostics.Process.Start(psi)!;
-            var stderr = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-
-            Assert.True(process.ExitCode == 0, $"ConvertFrom-CIPolicy 失败: {stderr}");
             Assert.True(File.Exists(cipPath), "没有生成 CIP");
 
             var cip = File.ReadAllBytes(cipPath);
@@ -96,7 +61,7 @@ public class PolicyXmlConfigCiTests
     [Fact]
     public void GeneratedAuditXmlCarriesAuditBit()
     {
-        if (!ConfigCiAvailable())
+        if (!ConfigCiRunner.IsAvailable())
         {
             return;
         }
@@ -109,27 +74,7 @@ public class PolicyXmlConfigCiTests
             var cipPath = Path.Combine(dir.FullName, "policy.cip");
 
             new XDocument(PolicyXmlBuilder.Build(PolicyId, "g", certs, PolicyMode.Audit)).Save(xmlPath);
-
-            var psi = new System.Diagnostics.ProcessStartInfo(PowerShellPath)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in new[]
-            {
-                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-                $"ConvertFrom-CIPolicy -XmlFilePath '{xmlPath}' -BinaryFilePath '{cipPath}'",
-            })
-            {
-                psi.ArgumentList.Add(arg);
-            }
-
-            using var process = System.Diagnostics.Process.Start(psi)!;
-            var stderr = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            Assert.True(process.ExitCode == 0, $"ConvertFrom-CIPolicy 失败: {stderr}");
+            ConfigCiRunner.ConvertToCip(xmlPath, cipPath);
 
             var cip = File.ReadAllBytes(cipPath);
             var flags = BitConverter.ToUInt32(cip, 0x24);
@@ -144,7 +89,7 @@ public class PolicyXmlConfigCiTests
     [Fact]
     public void TbsValuesSurviveConversion()
     {
-        if (!ConfigCiAvailable())
+        if (!ConfigCiRunner.IsAvailable())
         {
             return;
         }
@@ -161,25 +106,7 @@ public class PolicyXmlConfigCiTests
             var cipPath = Path.Combine(dir.FullName, "policy.cip");
 
             new XDocument(PolicyXmlBuilder.Build(PolicyId, "g", certs, PolicyMode.Enforce)).Save(xmlPath);
-
-            var psi = new System.Diagnostics.ProcessStartInfo(PowerShellPath)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in new[]
-            {
-                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-                $"ConvertFrom-CIPolicy -XmlFilePath '{xmlPath}' -BinaryFilePath '{cipPath}'",
-            })
-            {
-                psi.ArgumentList.Add(arg);
-            }
-
-            using var process = System.Diagnostics.Process.Start(psi)!;
-            process.WaitForExit();
+            ConfigCiRunner.ConvertToCip(xmlPath, cipPath);
 
             // CIP 里应该能找到两张证书的 TBS 十六进制字节
             var cip = File.ReadAllBytes(cipPath);

@@ -101,6 +101,9 @@
       },
       "bulkban.core": {
         "type": "Project"
+      },
+      "bulkban.testing": {
+        "type": "Project"
       }
     }
   }

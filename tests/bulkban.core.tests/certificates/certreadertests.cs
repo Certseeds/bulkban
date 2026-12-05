@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using bulkban.Core.Certificates;
-using bulkban.core.tests.Support;
+using bulkban.testing;
 
 namespace bulkban.core.tests.Certificates;
 
