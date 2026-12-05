@@ -478,9 +478,12 @@ internal static class Program
 
     private static void PrintInstallPlan(Manifest manifest, string backendName)
     {
-        var mode = string.Equals(manifest.Mode, "audit", StringComparison.OrdinalIgnoreCase)
-            ? "audit(只记录,不阻止运行)"
-            : "enforce(阻止运行)";
+        var mode = manifest.Mode.FromManifestValue() switch
+        {
+            PolicyMode.Audit => "audit(只记录,不阻止运行)",
+            PolicyMode.Enforce => "enforce(阻止运行)",
+            _ => manifest.Mode,
+        };
         Console.WriteLine($"模式:{mode}");
         Console.WriteLine($"后端:{backendName}");
         foreach (var group in manifest.Groups)

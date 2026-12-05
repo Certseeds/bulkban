@@ -32,7 +32,7 @@ internal static class Verifier
         Action<string>? progress = null)
     {
         var errors = new List<string>();
-        var mode = ParseMode(manifest.Mode);
+        var mode = manifest.Mode.FromManifestValue();
         if (mode is null)
         {
             errors.Add($"manifest 的 mode 无效:{manifest.Mode}");
@@ -139,12 +139,4 @@ internal static class Verifier
 
         return full;
     }
-
-    private static PolicyMode? ParseMode(string? value) =>
-        value?.ToLowerInvariant() switch
-        {
-            "audit" => PolicyMode.Audit,
-            "enforce" => PolicyMode.Enforce,
-            _ => null,
-        };
 }
