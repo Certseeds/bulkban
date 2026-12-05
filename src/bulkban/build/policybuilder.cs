@@ -52,8 +52,8 @@ internal static class PolicyBuilder
 
                 File.WriteAllText(xmlPath, artifact.Xml, new UTF8Encoding(false));
                 File.WriteAllBytes(cipPath, artifact.Cip);
-                Hashing.WriteSidecar(xmlPath);
-                Hashing.WriteSidecar(cipPath);
+                FileHashing.WriteSidecar(xmlPath);
+                FileHashing.WriteSidecar(cipPath);
 
                 manifestGroups.Add(new ManifestGroup(
                     Name: artifact.GroupName,
@@ -63,9 +63,9 @@ internal static class PolicyBuilder
                         .Select(u => new UnsupportedCert(u.FileName, u.Subject, u.UnsupportedReason ?? string.Empty))
                         .ToList(),
                     Xml: mode.XmlDirectory() + "/" + artifact.FileStem + ".xml",
-                    XmlSha256: Hashing.Sha256File(xmlPath),
+                    XmlSha256: FileHashing.Sha256File(xmlPath),
                     Cip: mode.CipDirectory() + "/" + artifact.FileStem + ".cip",
-                    CipSha256: Hashing.Sha256File(cipPath)));
+                    CipSha256: FileHashing.Sha256File(cipPath)));
             }
 
             var manifest = new Manifest(

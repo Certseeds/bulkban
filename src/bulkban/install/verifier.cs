@@ -142,7 +142,7 @@ internal static class Verifier
             return;
         }
 
-        var actual = Hashing.Sha256File(full);
+        var actual = FileHashing.Sha256File(full);
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
         {
             errors.Add($"hash 不匹配:{relativePath}(期望 {expected},实际 {actual})");

@@ -53,7 +53,7 @@ public class StoreTests
         var file = Path.Combine(dir, "a.bin");
         File.WriteAllBytes(file, new byte[] { 1, 2, 3 });
 
-        Hashing.WriteSidecar(file);
+        FileHashing.WriteSidecar(file);
 
         var line = File.ReadAllText(file + ".sha256");
         Assert.Matches("^[0-9a-f]{64}  ", line);
@@ -67,9 +67,9 @@ public class StoreTests
         var file = Path.Combine(dir, "a.bin");
         File.WriteAllBytes(file, new byte[] { 9, 8, 7 });
 
-        Hashing.WriteSidecar(file);
+        FileHashing.WriteSidecar(file);
 
-        var expected = Hashing.Sha256File(file);
+        var expected = FileHashing.Sha256File(file);
         Assert.StartsWith(expected, File.ReadAllText(file + ".sha256"), StringComparison.Ordinal);
     }
 }

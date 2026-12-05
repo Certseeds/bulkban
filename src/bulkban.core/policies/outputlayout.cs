@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 
 namespace bulkban.Core.Policies;
@@ -57,9 +56,9 @@ internal static class OutputLayout
                     .Select(u => new UnsupportedCert(u.FileName, u.Subject, u.UnsupportedReason ?? string.Empty))
                     .ToList(),
                 Xml: $"{mode.XmlDirectory()}/{a.FileStem}.xml",
-                XmlSha256: Sha256Hex(Encoding.UTF8.GetBytes(a.Xml)),
+                XmlSha256: Hashing.Sha256Hex(Encoding.UTF8.GetBytes(a.Xml)),
                 Cip: $"{mode.CipDirectory()}/{a.FileStem}.cip",
-                CipSha256: Sha256Hex(a.Cip)))
+                CipSha256: Hashing.Sha256Hex(a.Cip)))
             .ToList();
 
         var manifest = new Manifest(
@@ -88,14 +87,11 @@ internal static class OutputLayout
             "]\n" +
             "}\n"));
 
-    private static string Sha256Hex(byte[] content) =>
-        Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
-
     /// <summary>写 `<hex>  <文件名>` 形式的 sidecar,兼容 sha256sum -c。</summary>
     private static OutputFile Sidecar(string path, byte[] content)
     {
         var name = path[(path.LastIndexOf('/') + 1)..];
-        var line = $"{Sha256Hex(content)}  {name}\n";
+        var line = Hashing.SidecarContent(name, Hashing.Sha256Hex(content));
         return new OutputFile(path + ".sha256", Encoding.UTF8.GetBytes(line));
     }
 }
