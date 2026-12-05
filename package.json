@@ -24,6 +24,7 @@
     },
     "files": [
         "bulkban.exe",
+        "web",
         "LICENSE_AGPL_V3_0.md"
     ],
     "os": [

@@ -159,3 +159,16 @@ audit-cips/  audit-xmls/  enforce-cips/  enforce-xmls/
 
 - SHA-256 证书用 SHA-256
 - SHA-1 证书用 SHA-1
+
+### 本地网页
+
+npm 包内也带有同一份静态站点(`web/`), 可用任意静态服务器启动:
+
+```powershell
+npm install @nanoseeds/bulkban
+pnpx serve node_modules/@nanoseeds/bulkban/web
+```
+
+终端会输出访问地址(默认 `http://localhost:3000`)
+
+从而不需要访问gh pages, 即可构建 cips
