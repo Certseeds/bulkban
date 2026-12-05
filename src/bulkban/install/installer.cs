@@ -55,7 +55,7 @@ internal static class Installer
                     group.Name,
                     group.PolicyId,
                     backend.Name,
-                    Store.Hashing.Sha256File(cip),
+                    FileHashing.Sha256File(cip),
                     DateTimeOffset.UtcNow.ToString("O"),
                     status));
 

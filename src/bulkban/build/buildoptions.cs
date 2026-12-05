@@ -1,5 +1,3 @@
-using bulkban.Wdac;
-
 namespace bulkban.Build;
 
 internal sealed record BuildOptions(string CertsDir, string OutputDir, PolicyMode Mode = PolicyMode.Audit);

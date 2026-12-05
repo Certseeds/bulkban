@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\bulkban\bulkban.csproj" />
+    <ProjectReference Include="..\bulkban.testing\bulkban.testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

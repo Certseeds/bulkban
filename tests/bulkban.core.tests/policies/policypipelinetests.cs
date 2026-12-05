@@ -1,7 +1,6 @@
 using System.Text;
-using bulkban.Core.Certificates;
 using bulkban.Core.Policies;
-using bulkban.core.tests.Support;
+using bulkban.testing;
 
 namespace bulkban.core.tests.Policies;
 
@@ -38,13 +37,7 @@ public class PolicyPipelineTests
     [Fact]
     public void SkipsGroupsWithoutSupportedCertificates()
     {
-        using var ecdsa = System.Security.Cryptography.ECDsa.Create(
-            System.Security.Cryptography.ECCurve.NamedCurves.nistP384);
-        var request = new System.Security.Cryptography.X509Certificates.CertificateRequest(
-            "CN=ecc", ecdsa, System.Security.Cryptography.HashAlgorithmName.SHA384);
-        var eccDer = request.CreateSelfSigned(
-            DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1))
-            .Export(System.Security.Cryptography.X509Certificates.X509ContentType.Cert);
+        var eccDer = TestCertificates.EcdsaDer();
 
         var certs = new Dictionary<string, byte[]>
         {
@@ -109,13 +102,7 @@ public class PolicyPipelineTests
     [Fact]
     public void ProgressIncludesSkippedGroups()
     {
-        using var ecdsa = System.Security.Cryptography.ECDsa.Create(
-            System.Security.Cryptography.ECCurve.NamedCurves.nistP384);
-        var request = new System.Security.Cryptography.X509Certificates.CertificateRequest(
-            "CN=ecc", ecdsa, System.Security.Cryptography.HashAlgorithmName.SHA384);
-        var eccDer = request.CreateSelfSigned(
-            DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1))
-            .Export(System.Security.Cryptography.X509Certificates.X509ContentType.Cert);
+        var eccDer = TestCertificates.EcdsaDer();
 
         var certs = new Dictionary<string, byte[]>
         {

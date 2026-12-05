@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using bulkban.Core.Certificates;
 using bulkban.Core.Policies;
 using bulkban.core.tests.Support;
+using bulkban.testing;
 
 namespace bulkban.core.tests.Policies;
 
@@ -14,18 +15,6 @@ namespace bulkban.core.tests.Policies;
 /// </summary>
 public class RealCertificateTests
 {
-    private static bool ConfigCiAvailable()
-    {
-        var module = Path.Combine(
-            SystemRoot, "System32", "WindowsPowerShell", "v1.0", "Modules", "ConfigCI", "ConfigCI.psd1");
-        return File.Exists(module);
-    }
-
-    private static string SystemRoot =>
-        Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows";
-
-    private static string PowerShellPath =>
-        Path.Combine(SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
     /// <summary>
     /// 纯托管解析的 TBS,必须与 BCL 对同一张证书算出的值一致。
@@ -74,7 +63,7 @@ public class RealCertificateTests
     [Fact]
     public void RealCertificateGroupsProduceConvertibleXml()
     {
-        if (!ConfigCiAvailable())
+        if (!ConfigCiRunner.IsAvailable())
         {
             return;
         }
@@ -110,26 +99,7 @@ public class RealCertificateTests
             new XDocument(PolicyXmlBuilder.Build(Guid.NewGuid(), name, certs, PolicyMode.Enforce))
                 .Save(xmlPath);
 
-            var psi = new System.Diagnostics.ProcessStartInfo(PowerShellPath)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in new[]
-            {
-                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-                $"ConvertFrom-CIPolicy -XmlFilePath '{xmlPath}' -BinaryFilePath '{cipPath}'",
-            })
-            {
-                psi.ArgumentList.Add(arg);
-            }
-
-            using var process = System.Diagnostics.Process.Start(psi)!;
-            var stderr = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            Assert.True(process.ExitCode == 0, $"ConvertFrom-CIPolicy 失败: {stderr}");
+            ConfigCiRunner.ConvertToCip(xmlPath, cipPath);
 
             return File.ReadAllBytes(cipPath);
         }

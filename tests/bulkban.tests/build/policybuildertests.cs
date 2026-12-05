@@ -1,5 +1,5 @@
 using bulkban.Build;
-using bulkban.tests.Support;
+using bulkban.Core;
 
 namespace bulkban.tests.Build;
 
@@ -123,6 +123,45 @@ public class PolicyBuilderTests
         Assert.Contains("150", ex.Message, StringComparison.Ordinal);
         Assert.Equal(0, host.ConvertCount);
         Assert.False(Directory.Exists(Path.Combine(root, "audit-xmls")));
+    }
+
+    [Fact]
+    public void AllGroupsSkippedThrowsClearError()
+    {
+        var root = TempDir.Create();
+        TempDir.WriteEcdsaCer(root, "certs/ecc-only/1.cer");
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            PolicyBuilder.Build(
+                new BuildOptions(Path.Combine(root, "certs"), root),
+                new FakePowerShellHost()));
+
+        Assert.Contains("没有可封禁的证书", ex.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(root, "audit-xmls")));
+        Assert.Empty(Directory.GetDirectories(root, ".staging-*"));
+    }
+
+    [Fact]
+    public void SidecarsUseRelativePathsAndMatchFiles()
+    {
+        var root = TempDir.Create();
+        TempDir.WriteCer(root, "certs/a/1.cer");
+
+        PolicyBuilder.Build(new BuildOptions(Path.Combine(root, "certs"), root), new FakePowerShellHost());
+
+        AssertSidecar(root, "audit-xmls/a.xml");
+        AssertSidecar(root, "audit-cips/a.cip");
+    }
+
+    private static void AssertSidecar(string root, string relativePath)
+    {
+        var path = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        var line = File.ReadAllText(path + ".sha256").TrimEnd('\n');
+        var parts = line.Split("  ", 2, StringSplitOptions.None);
+
+        Assert.Equal(2, parts.Length);
+        Assert.Equal(relativePath, parts[1]);
+        Assert.Equal(Hashing.Sha256Hex(File.ReadAllBytes(path)), parts[0]);
     }
 
     private static int CountOccurrences(byte[] haystack, byte[] needle)

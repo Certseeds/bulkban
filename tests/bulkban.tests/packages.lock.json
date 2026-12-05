@@ -35,11 +35,6 @@
         "resolved": "3.1.4",
         "contentHash": "5mj99LvCqrq3CNi06xYdyIAXOEh+5b33F2nErCzI5zWiDdLHXiPXEWFSUAF8zlIv0ZWqjZNCwHTQeAPYbF3pCg=="
       },
-      "CliWrap": {
-        "type": "Transitive",
-        "resolved": "3.10.5",
-        "contentHash": "L5SghZThsAVhV8ucwwW5FLMzKj1Ps57JB8DM2bEjpBNTyGi1EDjDO7Mi39Yx1FoXM2fZ1l9j39xqlPsZI1QCJQ=="
-      },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
         "resolved": "17.14.1",
@@ -112,12 +107,14 @@
       "bulkban": {
         "type": "Project",
         "dependencies": {
-          "CliWrap": "[3.10.5, )",
           "System.CommandLine": "[2.0.14, )",
-          "bulkban.core": "[0.0.1, )"
+          "bulkban.core": "[0.0.2, )"
         }
       },
       "bulkban.core": {
+        "type": "Project"
+      },
+      "bulkban.testing": {
         "type": "Project"
       }
     }

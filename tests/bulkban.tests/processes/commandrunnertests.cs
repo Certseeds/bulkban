@@ -45,4 +45,42 @@ public class CommandRunnerTests
         Assert.EndsWith("(truncated)", result.StandardOutput, StringComparison.Ordinal);
         Assert.True(result.StandardError.Length <= CommandRunner.MaxCapturedLength + 64);
     }
+
+    [Fact]
+    public void StartInfoRedirectsAllStreamsAsUtf8()
+    {
+        var startInfo = CommandRunner.CreateStartInfo("cmd.exe", "/c", "echo out");
+
+        Assert.True(startInfo.RedirectStandardInput);
+        Assert.True(startInfo.RedirectStandardOutput);
+        Assert.True(startInfo.RedirectStandardError);
+        Assert.Equal("utf-8", startInfo.StandardOutputEncoding!.WebName);
+        Assert.Equal("utf-8", startInfo.StandardErrorEncoding!.WebName);
+        var expectedArguments = new[] { "/c", "echo out" };
+        Assert.Equal(expectedArguments, startInfo.ArgumentList);
+    }
+
+    [Fact]
+    public void StdoutReadFailureSurfacesOriginalException()
+    {
+        var failure = new IOException("stdout pipe failed");
+
+        var ex = Assert.Throws<IOException>(() => CommandRunner.AwaitReads(
+            Task.FromException<string>(failure),
+            Task.FromResult(string.Empty)));
+
+        Assert.Same(failure, ex);
+    }
+
+    [Fact]
+    public void StderrReadFailureSurfacesOriginalException()
+    {
+        var failure = new UnauthorizedAccessException("stderr pipe failed");
+
+        var ex = Assert.Throws<UnauthorizedAccessException>(() => CommandRunner.AwaitReads(
+            Task.FromResult(string.Empty),
+            Task.FromException<string>(failure)));
+
+        Assert.Same(failure, ex);
+    }
 }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using bulkban.Store;
 using bulkban.Core.Policies;
 using bulkban.Wdac;
@@ -10,7 +9,7 @@ internal static class Verifier
     /// <summary>返回全部问题(结构 + hash);空列表表示通过。</summary>
     internal static IReadOnlyList<string> Verify(string outputDir, Action<string>? progress = null)
     {
-        var (manifest, error) = Load(outputDir);
+        var (manifest, error) = ManifestStore.Load(outputDir);
         if (manifest is null)
         {
             return new[] { error! };
@@ -33,7 +32,7 @@ internal static class Verifier
         Action<string>? progress = null)
     {
         var errors = new List<string>();
-        var mode = ParseMode(manifest.Mode);
+        var mode = manifest.Mode.FromManifestValue();
         if (mode is null)
         {
             errors.Add($"manifest 的 mode 无效:{manifest.Mode}");
@@ -105,29 +104,6 @@ internal static class Verifier
         return errors;
     }
 
-    internal static (Manifest? Manifest, string? Error) Load(string outputDir)
-    {
-        var manifestPath = Path.Combine(outputDir, "manifest.json");
-        if (!File.Exists(manifestPath))
-        {
-            return (null, $"找不到 manifest.json:{manifestPath}");
-        }
-
-        try
-        {
-            var manifest = JsonSerializer.Deserialize(
-                File.ReadAllText(manifestPath),
-                ManifestJsonContext.Default.Manifest);
-            return manifest is null
-                ? (null, "manifest.json 无法解析")
-                : (manifest, null);
-        }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return (null, $"manifest.json 无法解析:{ex.Message}");
-        }
-    }
-
     private static void VerifyFile(string outputDir, string relativePath, string expected, List<string> errors)
     {
         var full = ResolveUnder(outputDir, relativePath, errors);
@@ -142,7 +118,7 @@ internal static class Verifier
             return;
         }
 
-        var actual = Hashing.Sha256File(full);
+        var actual = FileHashing.Sha256File(full);
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
         {
             errors.Add($"hash 不匹配:{relativePath}(期望 {expected},实际 {actual})");
@@ -163,12 +139,4 @@ internal static class Verifier
 
         return full;
     }
-
-    private static PolicyMode? ParseMode(string? value) =>
-        value?.ToLowerInvariant() switch
-        {
-            "audit" => PolicyMode.Audit,
-            "enforce" => PolicyMode.Enforce,
-            _ => null,
-        };
 }

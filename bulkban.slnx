@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/bulkban.core.tests/bulkban.core.tests.csproj" />
+    <Project Path="tests/bulkban.testing/bulkban.testing.csproj" />
     <Project Path="tests/bulkban.tests/bulkban.tests.csproj" />
   </Folder>
 </Solution>

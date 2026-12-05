@@ -27,14 +27,20 @@ jobs:
       - name: Restore
         run: dotnet restore --locked-mode
 
+      # 与 publish-web.ps1 一致关闭预压缩,避免 build 阶段做一次无用的 gzip。
       - name: Build
-        run: dotnet build --no-restore -c Release
+        run: dotnet build --no-restore -c Release -p:EnableDefaultCompressionFormats=false
 
       - name: Test
         run: dotnet test --no-build -c Release
 
       - name: Publish binary
         run: pwsh -NoProfile -File scripts/publish.ps1
+
+      # npm 包里的 web/ 目录:纯静态的 Blazor WASM 站点,用户可用任意静态服务器托管。
+      # 构建逻辑(含关闭 .br/.gz 预压缩)统一在 scripts/publish-web.ps1。
+      - name: Publish web
+        run: pwsh -NoProfile -File scripts/publish-web.ps1 -NoRestore
 
       - name: Read package version
         id: version
@@ -47,15 +53,10 @@ jobs:
           Write-Host "将发布 @nanoseeds/bulkban@$version"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
 
-      # npm 包内容:package.json + exe + readme + LICENSE;
+      # npm 包内容:package.json + exe + web 静态站点 + readme + LICENSE;
       # 由 package.json 的 files 字段白名单控制,不包含源码与 artifacts 其余内容。
       - name: Stage npm package
-        shell: pwsh
-        run: |
-          $stage = Join-Path $PWD 'artifacts/npm'
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item -LiteralPath 'package.json', 'readme.md', 'LICENSE_AGPL_V3_0.md' -Destination $stage
-          Copy-Item -LiteralPath 'artifacts/publish/bulkban.exe' -Destination $stage
+        run: pwsh -NoProfile -File scripts/publish-npm.ps1
 
       - name: npm publish
         working-directory: artifacts/npm

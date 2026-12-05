@@ -23,14 +23,14 @@ jobs:
         run: dotnet restore --locked-mode
 
       # index.html 里的 base href 是 "./",产物不依赖部署在哪个子路径下。
-      # --no-restore:无 RID 的隐式还原会把锁文件里的 win-x64 段删掉。
-      - name: dotnet publish web
-        run: dotnet publish src/bulkban.web/bulkban.web.csproj -c Release -o artifacts/web --no-restore
+      # 构建逻辑(含 --no-restore 与关闭 .br/.gz 预压缩)统一在 scripts/publish-web.ps1。
+      - name: Publish web
+        run: pwsh -NoProfile -File scripts/publish-web.ps1 -NoRestore
 
       - name: Upload artifact
         uses: certseeds/common-actions/actions/upload-pages-artifact@v1
         with:
-          path: artifacts/web/wwwroot
+          path: artifacts/web
 
   # Deployment job
   deploy:

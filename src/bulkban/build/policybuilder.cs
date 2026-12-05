@@ -36,49 +36,32 @@ internal static class PolicyBuilder
 
         var warnList = warnings.ToList();
 
+        // 全部组都没有可封禁证书时,没有任何 xmls/cips 目录可提交;给出明确错误而不是路径异常。
+        if (artifacts.Count == 0)
+        {
+            throw new InvalidOperationException("所有证书组都没有可封禁的证书,未生成 policy。");
+        }
+
         Directory.CreateDirectory(options.OutputDir);
         var staging = Path.Combine(options.OutputDir, ".staging-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
 
         try
         {
-            var manifestGroups = new List<ManifestGroup>();
-            foreach (var artifact in artifacts)
+            // 布局、sidecar 与清单组装统一由 core 的 OutputLayout 决定,CLI 只负责落盘。
+            foreach (var file in OutputLayout.Arrange(artifacts, mode))
             {
-                var xmlPath = Path.Combine(staging, mode.XmlDirectory(), artifact.FileStem + ".xml");
-                var cipPath = Path.Combine(staging, mode.CipDirectory(), artifact.FileStem + ".cip");
-                Directory.CreateDirectory(Path.GetDirectoryName(xmlPath)!);
-                Directory.CreateDirectory(Path.GetDirectoryName(cipPath)!);
-
-                File.WriteAllText(xmlPath, artifact.Xml, new UTF8Encoding(false));
-                File.WriteAllBytes(cipPath, artifact.Cip);
-                Hashing.WriteSidecar(xmlPath);
-                Hashing.WriteSidecar(cipPath);
-
-                manifestGroups.Add(new ManifestGroup(
-                    Name: artifact.GroupName,
-                    PolicyId: "{" + artifact.PolicyId.ToString().ToUpperInvariant() + "}",
-                    CertCount: artifact.CertCount,
-                    Unsupported: artifact.Unsupported
-                        .Select(u => new UnsupportedCert(u.FileName, u.Subject, u.UnsupportedReason ?? string.Empty))
-                        .ToList(),
-                    Xml: mode.XmlDirectory() + "/" + artifact.FileStem + ".xml",
-                    XmlSha256: Hashing.Sha256File(xmlPath),
-                    Cip: mode.CipDirectory() + "/" + artifact.FileStem + ".cip",
-                    CipSha256: Hashing.Sha256File(cipPath)));
+                var target = Path.Combine(staging, file.Path.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllBytes(target, file.Content);
             }
 
-            var manifest = new Manifest(
-                SchemaVersion: 1,
-                ToolVersion: ToolVersion.Current,
-                GeneratedAt: DateTimeOffset.UtcNow.ToString("O"),
-                CertsDir: certsDir,
-                Mode: options.Mode.ToManifestValue(),
-                Groups: manifestGroups);
+            var manifest = OutputLayout.BuildManifest(
+                artifacts, mode, certsDir, ToolVersion.Current, DateTimeOffset.UtcNow);
 
             File.WriteAllText(
-                Path.Combine(staging, "manifest.json"),
-                System.Text.Json.JsonSerializer.Serialize(manifest, ManifestJsonContext.Default.Manifest));
+                Path.Combine(staging, ManifestStore.FileName),
+                OutputLayout.SerializeManifest(manifest));
 
             Commit(staging, options.OutputDir, options.Mode);
             return new BuildResult(manifest, warnList);
@@ -151,8 +134,8 @@ internal static class PolicyBuilder
                 Path.Combine(staging, mode.CipDirectory()),
                 Path.Combine(outputDir, mode.CipDirectory()));
             File.Move(
-                Path.Combine(staging, "manifest.json"),
-                Path.Combine(outputDir, "manifest.json"));
+                Path.Combine(staging, ManifestStore.FileName),
+                Path.Combine(outputDir, ManifestStore.FileName));
         }
         catch
         {
@@ -174,7 +157,7 @@ internal static class PolicyBuilder
     }
 
     private static string[] CommittedPaths(PolicyMode mode) =>
-        new[] { mode.XmlDirectory(), mode.CipDirectory(), "manifest.json" };
+        new[] { mode.XmlDirectory(), mode.CipDirectory(), ManifestStore.FileName };
 
     private static void DeletePath(string path)
     {

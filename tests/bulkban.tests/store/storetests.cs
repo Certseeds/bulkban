@@ -45,31 +45,4 @@ public class StoreTests
         Assert.Equal(json, JsonSerializer.Serialize(back, JsonContext.Default.State));
         Assert.Equal(state.Policies[0], back.Policies[0]);
     }
-
-    [Fact]
-    public void SidecarMatchesSha256sumFormat()
-    {
-        var dir = TempDir.Create();
-        var file = Path.Combine(dir, "a.bin");
-        File.WriteAllBytes(file, new byte[] { 1, 2, 3 });
-
-        Hashing.WriteSidecar(file);
-
-        var line = File.ReadAllText(file + ".sha256");
-        Assert.Matches("^[0-9a-f]{64}  ", line);
-        Assert.Contains("a.bin", line);
-    }
-
-    [Fact]
-    public void SidecarHashMatchesFileHash()
-    {
-        var dir = TempDir.Create();
-        var file = Path.Combine(dir, "a.bin");
-        File.WriteAllBytes(file, new byte[] { 9, 8, 7 });
-
-        Hashing.WriteSidecar(file);
-
-        var expected = Hashing.Sha256File(file);
-        Assert.StartsWith(expected, File.ReadAllText(file + ".sha256"), StringComparison.Ordinal);
-    }
 }

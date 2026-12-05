@@ -3,7 +3,7 @@ using System.Text;
 using System.Xml.Linq;
 using bulkban.Core.Certificates;
 using bulkban.Core.Policies;
-using bulkban.core.tests.Support;
+using bulkban.testing;
 
 namespace bulkban.core.tests.Policies;
 

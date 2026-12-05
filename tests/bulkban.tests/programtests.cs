@@ -65,6 +65,44 @@ public class ProgramTests
         Assert.Equal(6, result.Invoke());
     }
 
+    [Fact]
+    public void InstallMissingManifestReturnsExit3()
+    {
+        var result = Program.BuildRootCommand().Parse(new[] { "install", "--output-dir", TempDir.Create() });
+
+        Assert.Equal(3, result.Invoke());
+    }
+
+    [Fact]
+    public void InstallInvalidManifestReturnsExit6()
+    {
+        var dir = TempDir.Create();
+        File.WriteAllText(Path.Combine(dir, "manifest.json"), "{ not json");
+
+        var result = Program.BuildRootCommand().Parse(new[] { "install", "--output-dir", dir });
+
+        Assert.Equal(6, result.Invoke());
+    }
+
+    [Fact]
+    public void VerifyInvalidManifestReturnsExit6()
+    {
+        var dir = TempDir.Create();
+        File.WriteAllText(Path.Combine(dir, "manifest.json"), "{ not json");
+
+        var result = Program.BuildRootCommand().Parse(new[] { "verify", "--output-dir", dir });
+
+        Assert.Equal(6, result.Invoke());
+    }
+
+    [Fact]
+    public void RemoveWithoutStateOrManifestReturnsExit0()
+    {
+        var result = Program.BuildRootCommand().Parse(new[] { "remove", "--output-dir", TempDir.Create() });
+
+        Assert.Equal(0, result.Invoke());
+    }
+
     [Theory]
     [InlineData(19044, false)] // Windows 10 21H2
     [InlineData(19045, true)]  // Windows 10 22H2
