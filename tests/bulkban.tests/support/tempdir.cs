@@ -1,6 +1,4 @@
 using System.Security.Cryptography.X509Certificates;
-using bulkban.Core.Policies;
-using bulkban.Store;
 using bulkban.testing;
 
 namespace bulkban.tests.Support;

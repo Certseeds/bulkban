@@ -1,8 +1,5 @@
 using bulkban.Build;
 using bulkban.Install;
-using bulkban.Store;
-using bulkban.tests.Support;
-using bulkban.Wdac;
 
 namespace bulkban.tests.Install;
 

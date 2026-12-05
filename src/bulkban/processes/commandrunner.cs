@@ -1,7 +1,6 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Text;
-using CliWrap;
-using CliWrap.Buffered;
 
 namespace bulkban.Processes;
 
@@ -16,24 +15,38 @@ internal static class CommandRunner
     private const string TruncatedSuffix = "...(truncated)";
 
     /// <summary>
-    /// 用 CliWrap 执行命令:stdout 和 stderr 会被并发读取,不会出现
+    /// 用 Process 执行命令:stdout 和 stderr 会被并发读取,不会出现
     /// "先读 stdout、stderr 写满管道缓冲区后互等" 的死锁。
     /// </summary>
     internal static CommandOutput Run(string fileName, params string[] arguments)
     {
+        var startInfo = new ProcessStartInfo(fileName)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
         try
         {
-            var result = Cli.Wrap(fileName)
-                .WithArguments(arguments)
-                .WithValidation(CommandResultValidation.None)
-                .ExecuteBufferedAsync(Encoding.UTF8)
-                .GetAwaiter()
-                .GetResult();
+            using var process = Process.Start(startInfo)!;
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            Task.WaitAll(stdout, stderr);
+            process.WaitForExit();
 
             return new CommandOutput(
-                result.ExitCode,
-                Truncate(result.StandardOutput),
-                Truncate(result.StandardError));
+                process.ExitCode,
+                Truncate(stdout.Result),
+                Truncate(stderr.Result));
         }
         catch (Win32Exception ex)
         {

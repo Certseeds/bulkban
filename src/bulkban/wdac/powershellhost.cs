@@ -27,7 +27,7 @@ internal sealed class PowerShellHost : IPowerShellHost
     }
 
     /// <summary>
-    /// 子进程由 CliWrap 按 UTF-8 解码;Windows PowerShell 5.1 默认按控制台代码页
+    /// 子进程由 CommandRunner 按 UTF-8 解码;Windows PowerShell 5.1 默认按控制台代码页
     /// 输出中文。[Console]::OutputEncoding 是关键设置;ConstrainedLanguage 下该
     /// 属性可能被禁止,用 try/catch 吞掉,避免中断后续命令。
     /// </summary>

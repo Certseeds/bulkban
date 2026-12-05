@@ -9,10 +9,10 @@ namespace bulkban.Core;
 internal static class Hashing
 {
     internal static string Sha256Hex(byte[] content) =>
-        Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
+        Convert.ToHexStringLower(SHA256.HashData(content));
 
     internal static string Sha256Hex(Stream content) =>
-        Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
+        Convert.ToHexStringLower(SHA256.HashData(content));
 
     /// <summary>sidecar 内容:`&lt;hex&gt;  &lt;文件名&gt;\n`,兼容 sha256sum -c。</summary>
     internal static string SidecarContent(string fileName, string hash) =>

@@ -1,4 +1,3 @@
-using System.IO;
 using Microsoft.Security.CodeIntegrity;
 
 namespace bulkban.Web.Cip;

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace bulkban.Install;
 
 internal sealed class ActiveDirectoryBackend : IBackend

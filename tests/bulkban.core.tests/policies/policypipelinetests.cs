@@ -1,5 +1,4 @@
 using System.Text;
-using bulkban.Core.Certificates;
 using bulkban.Core.Policies;
 using bulkban.testing;
 
