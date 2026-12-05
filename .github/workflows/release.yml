@@ -1,0 +1,45 @@
+name: release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: certseeds/common-actions/actions/checkout@v1
+      - uses: certseeds/common-actions/actions/setup-nodejs@v1
+      - run: mkdir -p "$(pnpm store path --silent)"
+
+      - name: Read package version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw 'package.json 中没有 version。'
+          }
+          Write-Host "将发布 @nanoseeds/bulkban@$version"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+
+      - name: Download npm package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          npm pack "@nanoseeds/bulkban@${VERSION}" \
+            --pack-destination dist \
+            --registry=https://registry.npmjs.org
+          ls -lh dist/*.tgz
+
+      - name: Upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          TAG="v${VERSION}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" "dist/nanoseeds-bulkban-${VERSION}.tgz" --clobber

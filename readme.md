@@ -168,7 +168,7 @@ audit-cips/  audit-xmls/  enforce-cips/  enforce-xmls/
 npm 包内也带有同一份静态站点(`web/`), 可用任意静态服务器启动:
 
 ```powershell
-npm install @nanoseeds/bulkban
+pnpm add @nanoseeds/bulkban
 pnpx serve node_modules/@nanoseeds/bulkban/web
 ```
 
