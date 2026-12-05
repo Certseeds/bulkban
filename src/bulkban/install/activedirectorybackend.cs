@@ -40,5 +40,5 @@ internal sealed class ActiveDirectoryBackend : IBackend
     }
 
     internal string CipPathFor(Guid policyId) =>
-        Path.Combine(_activeDir, CiToolBackend.FormatGuid(policyId) + ".cip");
+        Path.Combine(_activeDir, PolicyId.ToPolicyIdString(policyId) + ".cip");
 }

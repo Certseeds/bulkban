@@ -37,7 +37,7 @@ internal static class PolicyXmlBuilder
         IReadOnlyList<CertificateInfo> certificates,
         PolicyMode mode)
     {
-        var formattedId = "{" + policyId.ToString().ToUpperInvariant() + "}";
+        var formattedId = PolicyId.ToPolicyIdString(policyId);
 
         var root = new XElement(
             Ns + "SiPolicy",

@@ -11,4 +11,8 @@ internal static class PolicyId
 
     internal static Guid ForGroup(string group) =>
         UuidV5.Create(ProjectNamespace, "v1/" + group.ToLowerInvariant());
+
+    /// <summary>清单、XML 与 CiTool 共用的文本形式:{大写 GUID}。</summary>
+    internal static string ToPolicyIdString(Guid policyId) =>
+        "{" + policyId.ToString().ToUpperInvariant() + "}";
 }

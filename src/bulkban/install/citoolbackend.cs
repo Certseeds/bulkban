@@ -17,7 +17,7 @@ internal sealed class CiToolBackend : IBackend
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "bulkban");
         Directory.CreateDirectory(tempDir);
-        var staged = Path.Combine(tempDir, FormatGuid(policyId) + ".cip");
+        var staged = Path.Combine(tempDir, PolicyId.ToPolicyIdString(policyId) + ".cip");
 
         try
         {
@@ -40,16 +40,13 @@ internal sealed class CiToolBackend : IBackend
 
     public bool Remove(Guid policyId)
     {
-        return Run(out _, "--remove-policy", FormatGuid(policyId), "--json");
+        return Run(out _, "--remove-policy", PolicyId.ToPolicyIdString(policyId), "--json");
     }
 
     public void Refresh()
     {
         Run(out _, "--refresh", "--json");
     }
-
-    internal static string FormatGuid(Guid id) =>
-        "{" + id.ToString().ToUpperInvariant() + "}";
 
     private bool Run(out string error, params string[] arguments)
     {

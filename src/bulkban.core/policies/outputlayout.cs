@@ -51,7 +51,7 @@ internal static class OutputLayout
             .OrderBy(a => a.GroupName, StringComparer.Ordinal)
             .Select(a => new ManifestGroup(
                 Name: a.GroupName,
-                PolicyId: "{" + a.PolicyId.ToString().ToUpperInvariant() + "}",
+                PolicyId: PolicyId.ToPolicyIdString(a.PolicyId),
                 CertCount: a.CertCount,
                 Unsupported: a.Unsupported
                     .Select(u => new UnsupportedCert(u.FileName, u.Subject, u.UnsupportedReason ?? string.Empty))

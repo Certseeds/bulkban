@@ -57,7 +57,7 @@ internal static class PolicyBuilder
 
                 manifestGroups.Add(new ManifestGroup(
                     Name: artifact.GroupName,
-                    PolicyId: "{" + artifact.PolicyId.ToString().ToUpperInvariant() + "}",
+                    PolicyId: PolicyId.ToPolicyIdString(artifact.PolicyId),
                     CertCount: artifact.CertCount,
                     Unsupported: artifact.Unsupported
                         .Select(u => new UnsupportedCert(u.FileName, u.Subject, u.UnsupportedReason ?? string.Empty))
