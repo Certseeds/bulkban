@@ -7,8 +7,8 @@ public class PolicyIdTests
     [Fact]
     public void ToPolicyIdStringWrapsUppercaseGuidInBraces()
     {
-        var id = new Guid("11111111-2222-4333-8444-555555555555");
+        var id = new Guid("abcdef01-2345-6789-abcd-ef0123456789");
 
-        Assert.Equal("{11111111-2222-4333-8444-555555555555}", PolicyId.ToPolicyIdString(id));
+        Assert.Equal("{ABCDEF01-2345-6789-ABCD-EF0123456789}", PolicyId.ToPolicyIdString(id));
     }
 }
