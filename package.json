@@ -1,6 +1,6 @@
 {
     "name": "@nanoseeds/bulkban",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "description": "bulkban: a cli tool to ban the application cert in Ur windows device",
     "type": "module",
     "keywords": [
