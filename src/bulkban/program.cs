@@ -4,6 +4,7 @@ using Microsoft.Win32;
 using bulkban.Build;
 using bulkban.Install;
 using bulkban.Paths;
+using bulkban.Store;
 using bulkban.Core.Policies;
 using bulkban.Wdac;
 
@@ -318,17 +319,17 @@ internal static class Program
     private static int RunInstall(string? outputOption, bool dryRun, bool force, bool yes)
     {
         var outputDir = outputOption ?? Environment.CurrentDirectory;
-        var manifestPath = Path.Combine(outputDir, "manifest.json");
+        var manifestPath = ManifestStore.PathIn(outputDir);
         if (!File.Exists(manifestPath))
         {
             Console.Error.WriteLine($"找不到 manifest.json:{manifestPath}");
             return ExitCertsDirNotFound;
         }
 
-        var manifest = ReadManifest(manifestPath);
+        var (manifest, manifestError) = ManifestStore.Load(outputDir);
         if (manifest is null)
         {
-            Console.Error.WriteLine($"manifest.json 无法解析:{manifestPath}");
+            Console.Error.WriteLine(manifestError);
             return ExitHashMismatch;
         }
 
@@ -420,8 +421,7 @@ internal static class Program
         if (state.Policies.Count == 0)
         {
             // state.json 丢失时回退到 manifest,否则用户会以为已经卸载成功。
-            var manifestPath = Path.Combine(outputDir, "manifest.json");
-            var manifest = File.Exists(manifestPath) ? ReadManifest(manifestPath) : null;
+            var (manifest, _) = ManifestStore.Load(outputDir);
             if (manifest is null)
             {
                 Console.WriteLine("没有记录到已安装的策略,也没有可用的 manifest.json。");
@@ -474,20 +474,6 @@ internal static class Program
         }
 
         return outcome.AllSucceeded ? ExitSuccess : ExitInstallFailed;
-    }
-
-    private static Manifest? ReadManifest(string path)
-    {
-        try
-        {
-            return System.Text.Json.JsonSerializer.Deserialize(
-                File.ReadAllText(path),
-                ManifestJsonContext.Default.Manifest);
-        }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 
     private static void PrintInstallPlan(Manifest manifest, string backendName)
