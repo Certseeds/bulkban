@@ -20,8 +20,39 @@ internal static class CommandRunner
     /// </summary>
     internal static CommandOutput Run(string fileName, params string[] arguments)
     {
+        var startInfo = CreateStartInfo(fileName, arguments);
+
+        try
+        {
+            // Process.Start 在未真正创建进程时会返回 null;显式抛错,避免后续 NRE。
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException($"无法启动 {fileName}:进程未创建");
+
+            // 与 CliWrap 的 PipeSource.Null 保持一致:子进程的 stdin 立即读到 EOF,
+            // 不会因为等待输入而挂住。
+            process.StandardInput.Close();
+
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            var (standardOutput, standardError) = AwaitReads(stdout, stderr);
+            process.WaitForExit();
+
+            return new CommandOutput(
+                process.ExitCode,
+                Truncate(standardOutput),
+                Truncate(standardError));
+        }
+        catch (Win32Exception ex)
+        {
+            throw new InvalidOperationException($"无法启动 {fileName}:{ex.Message}", ex);
+        }
+    }
+
+    internal static ProcessStartInfo CreateStartInfo(string fileName, params string[] arguments)
+    {
         var startInfo = new ProcessStartInfo(fileName)
         {
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
@@ -35,23 +66,20 @@ internal static class CommandRunner
             startInfo.ArgumentList.Add(argument);
         }
 
-        try
-        {
-            using var process = Process.Start(startInfo)!;
-            var stdout = process.StandardOutput.ReadToEndAsync();
-            var stderr = process.StandardError.ReadToEndAsync();
-            Task.WaitAll(stdout, stderr);
-            process.WaitForExit();
+        return startInfo;
+    }
 
-            return new CommandOutput(
-                process.ExitCode,
-                Truncate(stdout.Result),
-                Truncate(stderr.Result));
-        }
-        catch (Win32Exception ex)
-        {
-            throw new InvalidOperationException($"无法启动 {fileName}:{ex.Message}", ex);
-        }
+    /// <summary>
+    /// 两个读取任务在等待前都已启动;GetAwaiter().GetResult() 会保留原始异常类型,
+    /// 不用 Task.WaitAll(它会包成 AggregateException,绕过调用方按 IOException 区分的 catch)。
+    /// </summary>
+    internal static (string StandardOutput, string StandardError) AwaitReads(
+        Task<string> stdout,
+        Task<string> stderr)
+    {
+        var standardOutput = stdout.GetAwaiter().GetResult();
+        var standardError = stderr.GetAwaiter().GetResult();
+        return (standardOutput, standardError);
     }
 
     private static string Truncate(string value) =>

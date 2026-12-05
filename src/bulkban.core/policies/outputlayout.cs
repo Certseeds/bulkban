@@ -10,7 +10,7 @@ namespace bulkban.Core.Policies;
 internal static class OutputLayout
 {
     /// <summary>exe 的 install/verify 读这个固定名字;两种模式并存时由用户指定用哪份。</summary>
-    internal const string PlaceholderManifestName = "manifest.json";
+    internal const string ManifestFileName = "manifest.json";
 
     internal static IReadOnlyList<OutputFile> Arrange(
         IReadOnlyList<PolicyArtifact> artifacts,
@@ -100,7 +100,7 @@ internal static class OutputLayout
     /// 没法用单个文件表达,所以这里写一份解释性的空清单。
     /// </summary>
     internal static OutputFile PlaceholderManifest(PolicyMode[] modes) =>
-        new(PlaceholderManifestName, Encoding.UTF8.GetBytes(
+        new(ManifestFileName, Encoding.UTF8.GetBytes(
             "{\n" +
             "  \"note\": \"This package contains both audit and enforce policies.\",\n" +
             "  \"manifests\": [" +

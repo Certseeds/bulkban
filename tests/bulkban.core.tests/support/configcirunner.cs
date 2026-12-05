@@ -33,11 +33,15 @@ internal static class ConfigCiRunner
         }
 
         using var process = Process.Start(psi)!;
-        var stderr = process.StandardError.ReadToEnd();
+        // 两路都要在等待前启动读取:只读 stderr 时,stdout 写满管道会与子进程互等。
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        _ = stdout.GetAwaiter().GetResult();
+        var standardError = stderr.GetAwaiter().GetResult();
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"ConvertFrom-CIPolicy 失败: {stderr}");
+            throw new InvalidOperationException($"ConvertFrom-CIPolicy 失败: {standardError}");
         }
     }
 

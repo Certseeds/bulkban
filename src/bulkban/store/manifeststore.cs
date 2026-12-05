@@ -1,11 +1,13 @@
 using System.Text.Json;
+using bulkban.Core.Policies;
 
 namespace bulkban.Store;
 
 /// <summary>读取 exe 产物目录里的 manifest.json;CLI 的 install/remove/verify 共用。</summary>
 internal static class ManifestStore
 {
-    internal const string FileName = "manifest.json";
+    /// <summary>与 core 的布局共用同一个文件名,避免两处字面量漂移。</summary>
+    internal const string FileName = OutputLayout.ManifestFileName;
 
     internal static string PathIn(string outputDir) => Path.Combine(outputDir, FileName);
 
