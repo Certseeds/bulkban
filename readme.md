@@ -14,7 +14,9 @@
 
 本项目**只能在 Windows 上编译**;运行时也会校验系统版本和补丁级别(注册表 UBR),不满足时以 exit code 2 退出。当前只产出 **win-x64** 版本。
 
-Windows Home 不在支持范围:`build` 依赖 `ConfigCI` 的 `Add-SignerRule` / `ConvertFrom-CIPolicy`。
+Windows Home 不支持命令行 `build`:它依赖 `ConfigCI` 的 `ConvertFrom-CIPolicy`。
+
+Home 用户请使用网页版完成转换: <https://certseeds.github.io/bulkban/>
 
 ## 用法
 
@@ -113,32 +115,9 @@ PolicyID 由 UUIDv5 确定性派生,同一组重复构建不会新增策略。
 | `src/bulkban` | `net10.0-windows10.0.19041.0` | Windows CLI:构建、安装、校验 |
 | `src/bulkban.web` | `net10.0`(Blazor WASM) | 浏览器端:拖入 zip → 输出 zip,全程本地处理 |
 
-浏览器端与 Windows 端共用 `bulkban.core` 的分组、证书解析与 XML 生成;
+浏览器端与 Windows 端共用 `bulkban.core` 的分组、证书解析与 XML 生成;唯一的差异是 XML → CIP:Windows 交给 `ConfigCI`,浏览器交给 `Microsoft.Security.CodeIntegrity`。
 
-唯一的差异是 XML → CIP:Windows 交给 `ConfigCI`,浏览器交给 `Microsoft.Security.CodeIntegrity`。
-
-### 网页版
-
-```powershell
-./scripts/publish-web.ps1     # 静态站点输出到 artifacts/web
-```
-
-拖入一个内含 `certs/` 目录的 zip,产出 zip 同时包含:
-
-```text
-audit-cips/  audit-xmls/  enforce-cips/  enforce-xmls/
-```
-
-每个 `.cip` / `.xml` 旁边带 `.sha256`。文件不上传,全部在浏览器里处理。
-
-`bulkban.core` 刻意**不使用** `System.Security.Cryptography.X509Certificates`:
-
-该 API 在 browser 平台不可用,且拿不到 TBSCertificate 的原始编码。
-
-证书解析走自带的 DER 解析器(`asn1/derreader.cs`),TBS 哈希算法跟随证书自身的signatureAlgorithm(与 ConfigCI 一致):
-
-- SHA-256 证书用 SHA-256
-- SHA-1 证书用 SHA-1
+### 本地构建与测试
 
 ```powershell
 dotnet restore
@@ -155,3 +134,28 @@ dotnet run --project src/bulkban -- --help
 `certs/` 不进版本库。依赖它的测试(真实证书对拍、SHA-1/SHA-384 用例)在本机有该目录时才会执行, CI 上没有样本会自动跳过;因此 CI 绿不代表这些用例跑过。
 
 版本号取自 `package.json` 的 `version` 字段;`--version` 输出 `<version>+<git sha>`。
+
+### 网页版
+
+在线地址:<https://certseeds.github.io/bulkban/>(Windows Home 可用)
+
+本地构建:
+
+```powershell
+./scripts/publish-web.ps1     # 静态站点输出到 artifacts/web
+```
+
+拖入一个内含 `certs/` 目录的 zip,产出 zip 同时包含:
+
+```text
+audit-cips/  audit-xmls/  enforce-cips/  enforce-xmls/
+```
+
+每个 `.cip` / `.xml` 旁边带 `.sha256`。文件不上传,全部在浏览器里处理。
+
+`bulkban.core` 刻意**不使用** `System.Security.Cryptography.X509Certificates`:该 API 在 browser 平台不可用, 且拿不到 TBSCertificate 的原始编码。
+
+证书解析走自带的 DER 解析器(`asn1/derreader.cs`),TBS 哈希算法跟随证书自身的 signatureAlgorithm(与 ConfigCI 一致):
+
+- SHA-256 证书用 SHA-256
+- SHA-1 证书用 SHA-1
