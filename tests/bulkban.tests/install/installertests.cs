@@ -5,6 +5,7 @@ namespace bulkban.tests.Install;
 
 public class InstallerTests
 {
+    private static readonly bool[] FirstSucceedsSecondFails = { true, false };
     [Fact]
     public void SelectsActiveWhenCiToolMissing()
     {
@@ -111,6 +112,7 @@ public class InstallerTests
 
         Assert.False(outcome.AllSucceeded);
         Assert.Equal(broken.Groups.Select(g => g.Name), reported);
+        Assert.Empty(store.Load().Policies);
     }
 
     [Fact]
@@ -152,5 +154,79 @@ public class InstallerTests
 
         Assert.True(outcome.AllSucceeded);
         Assert.Contains("未找到", outcome.Results[0].Message);
+        Assert.Single(store.Load().Policies);
+    }
+
+    [Fact]
+    public void InstallWritesPendingStateBeforeBackendCall()
+    {
+        var root = TempDir.BuiltOutput();
+        var backend = new FakeBackend();
+        var store = new StateStore(root);
+        var manifest = TempDir.LoadManifest(root);
+        StateEntry? pendingAtInstall = null;
+        backend.OnInstall = _ => pendingAtInstall = store.Load().Policies.Single();
+
+        var outcome = Installer.Execute(
+            Installer.Plan(manifest, root, backend), root, backend, store, requireReboot: false);
+
+        Assert.True(outcome.AllSucceeded);
+        Assert.NotNull(pendingAtInstall);
+        Assert.Equal("installing", pendingAtInstall!.Status);
+        Assert.Equal("installed", store.Load().Policies.Single().Status);
+    }
+
+    [Fact]
+    public void InstallFailureRemovesPendingStateEntry()
+    {
+        var root = TempDir.BuiltOutput();
+        var backend = new FakeBackend { InstallResult = false };
+        var store = new StateStore(root);
+        var manifest = TempDir.LoadManifest(root);
+
+        var outcome = Installer.Execute(
+            Installer.Plan(manifest, root, backend), root, backend, store, requireReboot: false);
+
+        Assert.False(outcome.AllSucceeded);
+        Assert.Empty(store.Load().Policies);
+    }
+
+    [Fact]
+    public void StateWriteFailurePreventsBackendInstall()
+    {
+        var root = TempDir.BuiltOutput();
+        var blocked = Path.Combine(TempDir.Create(), "blocked");
+        File.WriteAllText(blocked, "x");
+        var store = new StateStore(blocked);
+        var backend = new FakeBackend();
+        var manifest = TempDir.LoadManifest(root);
+
+        var outcome = Installer.Execute(
+            Installer.Plan(manifest, root, backend), root, backend, store, requireReboot: false);
+
+        Assert.False(outcome.AllSucceeded);
+        Assert.Empty(backend.Installed);
+    }
+
+    [Fact]
+    public void ExecuteOnlyRecordsSuccessfulGroups()
+    {
+        var root = TempDir.Create();
+        var manifest = TempDir.ManifestWithTwoGroups();
+        Directory.CreateDirectory(Path.Combine(root, "audit-cips"));
+        File.WriteAllBytes(Path.Combine(root, "audit-cips", "a.cip"), new byte[] { 1 });
+        File.WriteAllBytes(Path.Combine(root, "audit-cips", "others.cip"), new byte[] { 2 });
+        var store = new StateStore(root);
+        var backend = new FakeBackend
+        {
+            InstallResults = new Queue<bool>(FirstSucceedsSecondFails),
+        };
+
+        var outcome = Installer.Execute(
+            Installer.Plan(manifest, root, backend), root, backend, store, requireReboot: false);
+
+        Assert.False(outcome.AllSucceeded);
+        var entry = Assert.Single(store.Load().Policies);
+        Assert.Equal(manifest.Groups[0].Name, entry.Name);
     }
 }

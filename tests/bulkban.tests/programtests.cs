@@ -1,3 +1,6 @@
+using bulkban.Install;
+using bulkban.Store;
+
 namespace bulkban.tests;
 
 public class ProgramTests
@@ -98,7 +101,9 @@ public class ProgramTests
     [Fact]
     public void RemoveWithoutStateOrManifestReturnsExit0()
     {
-        var result = Program.BuildRootCommand().Parse(new[] { "remove", "--output-dir", TempDir.Create() });
+        // 传入空的全局 state 目录,避免测试读取本机真实的 ProgramData。
+        var result = Program.BuildRootCommand(TempDir.Create())
+            .Parse(new[] { "remove", "--output-dir", TempDir.Create() });
 
         Assert.Equal(0, result.Invoke());
     }
@@ -158,4 +163,168 @@ public class ProgramTests
     {
         Assert.True(Program.ReadUbr() > 0);
     }
+
+    [Fact]
+    public void InstallWritesStateToInjectedDirectory()
+    {
+        var root = TempDir.BuiltOutput();
+        var stateDir = TempDir.Create();
+        var backend = new FakeBackend();
+
+        var exit = Program.RunInstall(
+            root, dryRun: false, force: false, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(0, exit);
+        var entry = Assert.Single(new StateStore(stateDir).Load().Policies);
+        Assert.Equal("installed", entry.Status);
+        Assert.Single(backend.Installed);
+        Assert.False(File.Exists(Path.Combine(root, "state.json")));
+    }
+
+    [Fact]
+    public void InstallDryRunDoesNotWriteStateOrCallBackend()
+    {
+        var root = TempDir.BuiltOutput();
+        var stateDir = TempDir.Create();
+        var backend = new FakeBackend();
+
+        var exit = Program.RunInstall(
+            root, dryRun: true, force: false, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(0, exit);
+        Assert.Empty(backend.Installed);
+        Assert.False(File.Exists(Path.Combine(stateDir, "state.json")));
+    }
+
+    [Fact]
+    public void InstallCorruptStateReturnsExit6AndDoesNotCallBackend()
+    {
+        var root = TempDir.BuiltOutput();
+        var stateDir = TempDir.Create();
+        File.WriteAllText(Path.Combine(stateDir, "state.json"), "{ not json");
+        var backend = new FakeBackend();
+
+        var exit = Program.RunInstall(
+            root, dryRun: false, force: false, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(6, exit);
+        Assert.Empty(backend.Installed);
+    }
+
+    [Fact]
+    public void InstallNonAdminReturnsExit4()
+    {
+        var root = TempDir.BuiltOutput();
+        var backend = new FakeBackend();
+
+        var exit = Program.RunInstall(
+            root, dryRun: false, force: false, yes: true, TempDir.Create(), backend, () => false);
+
+        Assert.Equal(4, exit);
+        Assert.Empty(backend.Installed);
+    }
+
+    [Fact]
+    public void RemoveReadsGlobalStateInsteadOfOutputDirectory()
+    {
+        var stateDir = TempDir.Create();
+        var outputDir = TempDir.Create();
+        var globalId = "{00000000-0000-0000-0000-000000000001}";
+        var localId = "{00000000-0000-0000-0000-000000000002}";
+        new StateStore(stateDir).Save(new State(1, new[] { Entry("global", globalId) }));
+        new StateStore(outputDir).Save(new State(1, new[] { Entry("local", localId) }));
+        var backend = new FakeBackend();
+
+        var exit = Program.RunRemove(
+            outputDir, dryRun: false, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(0, exit);
+        Assert.Equal(new[] { Guid.Parse(globalId) }, backend.Removed);
+        Assert.Empty(new StateStore(stateDir).Load().Policies);
+        Assert.Single(new StateStore(outputDir).Load().Policies);
+    }
+
+    [Fact]
+    public void RemoveDryRunDoesNotCallBackendOrWriteState()
+    {
+        var stateDir = TempDir.Create();
+        var policyId = "{00000000-0000-0000-0000-000000000003}";
+        new StateStore(stateDir).Save(new State(1, new[] { Entry("global", policyId) }));
+        var backend = new FakeBackend();
+
+        var exit = Program.RunRemove(
+            TempDir.Create(), dryRun: true, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(0, exit);
+        Assert.Empty(backend.Removed);
+        Assert.Single(new StateStore(stateDir).Load().Policies);
+    }
+
+    [Fact]
+    public void RemoveNonAdminReturnsExit4()
+    {
+        var stateDir = TempDir.Create();
+        var policyId = "{00000000-0000-0000-0000-000000000004}";
+        new StateStore(stateDir).Save(new State(1, new[] { Entry("global", policyId) }));
+        var backend = new FakeBackend();
+
+        var exit = Program.RunRemove(
+            TempDir.Create(), dryRun: false, yes: true, stateDir, backend, () => false);
+
+        Assert.Equal(4, exit);
+        Assert.Empty(backend.Removed);
+        Assert.Single(new StateStore(stateDir).Load().Policies);
+    }
+
+    [Fact]
+    public void RemoveCorruptStateReturnsExit6()
+    {
+        var stateDir = TempDir.Create();
+        File.WriteAllText(Path.Combine(stateDir, "state.json"), "{ not json");
+        var backend = new FakeBackend();
+
+        var exit = Program.RunRemove(
+            TempDir.Create(), dryRun: false, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(6, exit);
+        Assert.Empty(backend.Removed);
+    }
+
+    [Fact]
+    public void RemoveFallsBackToManifestWhenGlobalStateMissing()
+    {
+        var root = TempDir.BuiltOutput();
+        var stateDir = TempDir.Create();
+        var manifest = TempDir.LoadManifest(root);
+        var backend = new FakeBackend();
+
+        var exit = Program.RunRemove(
+            root, dryRun: false, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(0, exit);
+        Assert.Equal(
+            manifest.Groups.Select(g => Guid.Parse(g.PolicyId)),
+            backend.Removed);
+        Assert.Empty(new StateStore(stateDir).Load().Policies);
+    }
+
+    [Fact]
+    public void RemoveIgnoresLegacyLocalState()
+    {
+        var stateDir = TempDir.Create();
+        var outputDir = TempDir.Create();
+        var legacyId = "{00000000-0000-0000-0000-000000000005}";
+        new StateStore(outputDir).Save(new State(1, new[] { Entry("legacy", legacyId) }));
+        var backend = new FakeBackend();
+
+        var exit = Program.RunRemove(
+            outputDir, dryRun: false, yes: true, stateDir, backend, () => true);
+
+        Assert.Equal(0, exit);
+        Assert.Empty(backend.Removed);
+        Assert.Single(new StateStore(outputDir).Load().Policies);
+    }
+
+    private static StateEntry Entry(string name, string policyId) =>
+        new(name, policyId, "fake", "hash", "2026-01-01T00:00:00Z", "installed");
 }

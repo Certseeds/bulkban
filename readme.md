@@ -34,7 +34,8 @@ bulkban remove  [--output-dir <dir>] [--dry-run] [--yes]
 - `install`:校验清单、模式目录、CIP 头和 hash 后安装;需要管理员。
 - `apply`:`build` + `install`;`--dry-run` 只构建并打印计划。
 - `verify`:重新校验产物完整性和模式一致性。
-- `remove`:按 `state.json` 卸载。
+- `remove`:按 `%ProgramData%\@nanoseeds\bulkban\state.json` 卸载
+  - 全局为空时回退 `--output-dir` 下的 `manifest.json`
 
 两种模式的产物目录互相独立,先 build audit 再 build enforce 不会覆盖 audit 产物;`manifest.json` 指向最近一次构建的模式。
 
@@ -65,12 +66,14 @@ bulkban remove  [--output-dir <dir>] [--dry-run] [--yes]
 ├─ enforce-xmls/<group>.xml.sha256
 ├─ enforce-cips/<group>.cip
 ├─ enforce-cips/<group>.cip.sha256
-├─ manifest.json
-└─ state.json            # install/remove 维护
+└─ manifest.json
 ```
 
-`manifest.json` 的 `mode` 决定读取哪一组目录;CIP 头里的 Audit 位必须与清单模式一致,
-否则 `verify` / `install` 以 exit 6 拒绝。
+安装记录保存在 `%ProgramData%\@nanoseeds\bulkban\state.json`, 不再写进产物目录。
+
+`manifest.json` 的 `mode` 决定读取哪一组目录
+
+CIP 头里的 Audit 位必须与清单模式一致,否则 `verify` / `install` 以 exit 6 拒绝。
 
 每个 policy 先 Allow All,再对组内证书添加 user-mode deny signer。
 PolicyID 由 UUIDv5 确定性派生,同一组重复构建不会新增策略。

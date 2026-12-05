@@ -116,15 +116,15 @@ internal static class Program
         return MinimumWindows10Ubr;
     }
 
-    internal static RootCommand BuildRootCommand()
+    internal static RootCommand BuildRootCommand(string? stateDirectory = null)
     {
         var rootCommand = new RootCommand("在 Windows 设备上批量封禁应用证书。");
 
         rootCommand.Subcommands.Add(CreateBuildCommand());
-        rootCommand.Subcommands.Add(CreateInstallCommand());
-        rootCommand.Subcommands.Add(CreateApplyCommand());
+        rootCommand.Subcommands.Add(CreateInstallCommand(stateDirectory));
+        rootCommand.Subcommands.Add(CreateApplyCommand(stateDirectory));
         rootCommand.Subcommands.Add(CreateVerifyCommand());
-        rootCommand.Subcommands.Add(CreateRemoveCommand());
+        rootCommand.Subcommands.Add(CreateRemoveCommand(stateDirectory));
 
         return rootCommand;
     }
@@ -164,7 +164,7 @@ internal static class Program
         return command;
     }
 
-    private static Command CreateInstallCommand()
+    private static Command CreateInstallCommand(string? stateDirectory)
     {
         var outputDir = OutputDirOption();
         var dryRun = new Option<bool>("--dry-run") { Description = "只打印安装计划,不修改系统。" };
@@ -182,12 +182,13 @@ internal static class Program
             parseResult.GetValue(outputDir),
             parseResult.GetValue(dryRun),
             parseResult.GetValue(force),
-            parseResult.GetValue(yes)));
+            parseResult.GetValue(yes),
+            stateDirectory));
 
         return command;
     }
 
-    private static Command CreateApplyCommand()
+    private static Command CreateApplyCommand(string? stateDirectory)
     {
         var certsDir = CertsDirOption();
         var outputDir = OutputDirOption();
@@ -217,7 +218,7 @@ internal static class Program
                 return buildExit;
             }
 
-            return RunInstall(output, isDryRun, parseResult.GetValue(force), parseResult.GetValue(yes));
+            return RunInstall(output, isDryRun, parseResult.GetValue(force), parseResult.GetValue(yes), stateDirectory);
         });
 
         return command;
@@ -233,7 +234,7 @@ internal static class Program
         return command;
     }
 
-    private static Command CreateRemoveCommand()
+    private static Command CreateRemoveCommand(string? stateDirectory)
     {
         var outputDir = OutputDirOption();
         var dryRun = new Option<bool>("--dry-run") { Description = "只打印将卸载的策略。" };
@@ -243,7 +244,8 @@ internal static class Program
         command.SetAction(parseResult => RunRemove(
             parseResult.GetValue(outputDir),
             parseResult.GetValue(dryRun),
-            parseResult.GetValue(yes)));
+            parseResult.GetValue(yes),
+            stateDirectory));
 
         return command;
     }
@@ -316,7 +318,9 @@ internal static class Program
         return ExitHashMismatch;
     }
 
-    private static int RunInstall(string? outputOption, bool dryRun, bool force, bool yes)
+    internal static int RunInstall(
+        string? outputOption, bool dryRun, bool force, bool yes, string? stateDirectory,
+        IBackend? backendOverride = null, Func<bool>? isAdministrator = null)
     {
         var outputDir = outputOption ?? Environment.CurrentDirectory;
         var manifestPath = ManifestStore.PathIn(outputDir);
@@ -358,7 +362,8 @@ internal static class Program
             }
         }
 
-        var backend = BackendSelector.Select(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        var backend = backendOverride
+            ?? BackendSelector.Select(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
         if (backend is null)
         {
             Console.Error.WriteLine("未找到 CiTool.exe,也没有可用的 CiPolicies\\Active 目录。");
@@ -372,10 +377,23 @@ internal static class Program
             return ExitSuccess;
         }
 
-        if (!IsAdministrator())
+        var checkAdmin = isAdministrator ?? (() => IsAdministrator());
+        if (!checkAdmin())
         {
             Console.Error.WriteLine("install 需要管理员权限。");
             return ExitNotAdministrator;
+        }
+
+        // 在修改系统前读取一次 state:损坏时直接中止,避免安装后无法记录。
+        var store = new StateStore(stateDirectory ?? StateLocations.GlobalDirectory);
+        try
+        {
+            _ = store.Load();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return ExitHashMismatch;
         }
 
         if (!yes && !Confirm("确认安装以上策略?此操作会修改本机 WDAC 配置。"))
@@ -385,7 +403,6 @@ internal static class Program
         }
 
         var requiresReboot = backend.Name == "active";
-        var store = new StateStore(outputDir);
         var outcome = Installer.Execute(
             Installer.Plan(manifest, Environment.GetFolderPath(Environment.SpecialFolder.Windows), backend),
             outputDir,
@@ -412,11 +429,22 @@ internal static class Program
         return ExitSuccess;
     }
 
-    private static int RunRemove(string? outputOption, bool dryRun, bool yes)
+    internal static int RunRemove(
+        string? outputOption, bool dryRun, bool yes, string? stateDirectory,
+        IBackend? backendOverride = null, Func<bool>? isAdministrator = null)
     {
         var outputDir = outputOption ?? Environment.CurrentDirectory;
-        var store = new StateStore(outputDir);
-        var state = store.Load();
+        var store = new StateStore(stateDirectory ?? StateLocations.GlobalDirectory);
+        State state;
+        try
+        {
+            state = store.Load();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return ExitHashMismatch;
+        }
 
         if (state.Policies.Count == 0)
         {
@@ -444,13 +472,15 @@ internal static class Program
             return ExitSuccess;
         }
 
-        if (!IsAdministrator())
+        var checkAdmin = isAdministrator ?? (() => IsAdministrator());
+        if (!checkAdmin())
         {
             Console.Error.WriteLine("remove 需要管理员权限。");
             return ExitNotAdministrator;
         }
 
-        var backend = BackendSelector.Select(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        var backend = backendOverride
+            ?? BackendSelector.Select(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
         if (backend is null)
         {
             Console.Error.WriteLine("未找到 CiTool.exe,也没有可用的 CiPolicies\\Active 目录。");
